@@ -1,5 +1,66 @@
 # Verification status
 
+## OLED absent-display recovery — 2026-12-15 (IST)
+
+After the owner confirmed readable BLACKWALL/uptime/heap pixels, USB was
+disconnected. The owner removed all four OLED wires with power off, then
+reconnected USB with no peripheral attached. No firmware was reflashed. COM9
+again enumerated as CP210x 10C4:EA60. The same `oled_smoke` image reported:
+
+```text
+[I2C] address=0x3c status=2 (0=ACK)
+[I2C] address=0x3d status=2 (0=ACK)
+[OLED] No ACK at 0x3c; serial continues
+[CORE] READY
+```
+
+The bounded 20.016-second capture then recorded 20 complete heartbeats, zero
+damaged runtime lines, no observed uptime gap over 1.5 seconds, no reset/fault
+message, and constant free/minimum heap of 347,360 / 342,088 bytes. Its short
+duration intentionally does not constitute another ten-minute stability test.
+The port closed cleanly. Private raw/timestamped evidence and summary are in
+`.cache/verification/serial-20261215-011536/`; all recorded raw file hashes
+were independently rechecked. Raw serial SHA-256:
+`a8a1475b823401b1f670b4a0552f6c6c36de463ce0c5eb2a257e4053c3fda117`.
+
+Functional Phase 1 gates now observed: USB-only 600-second serial stability,
+targeted OLED address ACK, readable unclipped updating display, and serial
+continuity with the display absent. The exact OLED controller, pixel geometry
+and manufacturer voltage specification remain unidentified. Do not label those
+specifications confirmed or create a phase-complete tag from the present record.
+
+## OLED bench tests — 2026-12-15 (IST)
+
+The owner confirmed the ESP32 was unpowered while connecting only the OLED by
+printed labels: OLED `GND` to ESP32 `GND`, `VDD` to `3V3`, `SCK` to `G22`, and
+`SDA` to `G21`. Servo, buzzer and RFID remained disconnected. The owner then
+reconnected USB. COM9 was freshly identified as the CP210x 10C4:EA60 adapter.
+
+The existing `i2c_smoke` image rebuilt and uploaded successfully, with esptool
+verifying written hashes. Its startup serial output reported an ACK at `0x3c`
+and status 2 (no ACK) at `0x3d`. A bounded 20-second capture recorded 20 valid
+heartbeats, no damaged runtime line and no reset/fault message. The short
+capture is evidence of this bench test, not a repeated ten-minute acceptance.
+Raw evidence: ignored `.cache/verification/serial-20261215-011146/` and
+`.cache/verification/upload-i2c-COM9.log`. The I2C firmware SHA-256 is
+`f99f903f456b6c077e44d5187ad09b6ce27e413f53a597ab443ef19d4e40eb3a`.
+The ACK confirms an address response, not a controller or geometry.
+
+The existing pinned Adafruit SSD1306 128x64 configuration at `0x3c` was selected
+as a provisional compatibility trial based on the matching PCB report and the
+observed address; the controller and resolution are not yet independently
+identified. `oled_smoke` rebuilt and uploaded with verified write hashes. Its
+startup reported `[OLED] Commands sent; confirm readable pixels visually` and
+`[CORE] READY`. A 20-second capture recorded 20 valid heartbeats, no runtime
+corruption or reset/fault message, and constant free/minimum heap of 346,320 /
+341,048 bytes. The owner physically confirmed readable BLACKWALL, increasing
+`CORE up`, and readable Heap with no clipping or shift. This verifies practical
+compatibility of the trial driver/layout, but does not identify the actual
+controller part number. Absent-display recovery is recorded above.
+Evidence: ignored `.cache/verification/serial-20261215-011327/`,
+`build-oled-physical-prep.log`, `upload-oled-COM9.log`. OLED firmware SHA-256:
+`d7582f0cf0107b7711edee58807f182a20957a5779e5e32328be9557b254bccf`.
+
 ## OLED preparation — 2026-12-15 (IST)
 
 Reviewed the owner's front/back OLED and ESP32 photographs. The OLED front is

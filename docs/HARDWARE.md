@@ -62,6 +62,13 @@ If the verified display is SH1106/128x32, revise the driver/configuration first.
 Missing OLED must not stop serial output. ACK plus software initialization does
 not prove pixels were drawn: inspect and record the screen physically.
 
+The owner subsequently confirmed that the provisional SSD1306 128x64 firmware
+showed readable BLACKWALL, increasing uptime and Heap without visible clipping
+or shift at 3.3 V. After a power-off disconnect, the same firmware reported no
+ACK at either probed address and continued serial heartbeats. These observations
+establish practical compatibility for this test, not the hidden controller's
+part number, exact pixel geometry or manufacturer supply rating. See STATUS.
+
 ## Future pin reservation — no wiring instruction yet
 
 | Peripheral | Candidate GPIO | Gate |

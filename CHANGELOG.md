@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Uploaded `i2c_smoke` on the power-off verified 3.3 V OLED wiring; 0x3c
+  acknowledged and 0x3d did not. Rebuilt/uploaded the provisional pinned
+  SSD1306 128x64 test at 0x3c; serial reported commands sent and 20 clean
+  heartbeats. The owner confirmed readable, unclipped BLACKWALL/uptime/heap
+  pixels with updating uptime. After power-off OLED removal, the same firmware
+  reported no ACK and continued 20 clean serial heartbeats. Exact controller,
+  geometry and manufacturer voltage rating remain unidentified; no phase tag.
 - Reviewed OLED/ESP32 photographs and recorded the provisional 3.3 V I2C
   wiring plan. Rebuilt `i2c_smoke` for the bench probe; hardware tests await
   power-off wiring confirmation. Controller and geometry remain unverified.
