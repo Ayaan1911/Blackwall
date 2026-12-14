@@ -11,14 +11,14 @@
 | Dependencies | Espressif32 7.0.1 / Arduino 2.0.17; SSD1306 2.5.13; GFX 1.11.11; BusIO 1.17.0 | Pinned |
 | PowerShell helper syntax | Parsed without syntax errors | Passed; does not prove Setup/Build succeeds |
 | CI compilation | All three environments compiled on Ubuntu in [run 1](https://github.com/Ayaan1911/Blackwall/actions/runs/49355366411) for commit `66eb619a471bdb729c21b272606fe40e65e12f6b` | Passed |
-| Local Windows build | Agent-side compiler failed to launch with Windows Illegal System DLL Relocation; owner's D: build result not yet supplied | Pending owner result; separate from successful Ubuntu CI |
+| Local Windows build | Owner supplied successful serial_smoke output; generated binary inspected in D: project folder | Passed for original local scaffold; local I2C/OLED results still pending |
 | Firmware upload | No successful BLACKWALL upload confirmed | Pending |
 | USB serial 10-minute soak | No heartbeat capture/bench result supplied | Pending |
 | OLED identity/rendering | Controller, address, resolution and visible pixels not confirmed | Pending |
 | Servo/buzzer/RC522 | Not initialized; electrical details not verified | Deferred |
 
-The owner copied the scaffold to `D:\Projects\BLACKWALL` and started local setup/build.
-A running command is not proof of success. No phase is complete from this scaffold alone.
+The owner copied the scaffold to `D:\Projects\BLACKWALL` and completed the local
+serial-only build. No hardware phase is complete from compilation alone.
 
 ## First successful compile
 
@@ -34,6 +34,22 @@ passed [GitHub Actions run 1](https://github.com/Ayaan1911/Blackwall/actions/run
 These are compiler size reports, not measured runtime free heap. No CI binaries
 were flashed to the reference board. The docs-only evidence update does not
 change the tested firmware.
+
+## Successful Windows serial build
+
+The owner supplied PlatformIO output showing `serial_smoke SUCCESS` from the
+D: project folder. The produced binary was also inspected locally: 269,424 bytes.
+The size report lists 21,472 bytes static RAM and 269,061 bytes application flash.
+
+This is the original, not-yet-Git-synced local scaffold, whose banner still says
+`BLACKWALL OS`. It is not attributed to the newer GitHub firmware commit.
+Local I2C/OLED builds and physical runtime tests are not confirmed by this output.
+
+- Firmware binary SHA-256: `6d1c02b040e3091df2ef380df16348ba8176ccf98ff5669c18720766a4d23fc0`
+- Local `src/main.cpp` SHA-256: `663982a1dd42feeee24f325e5679510631fbf97c0f395730dabc744bf07bbaa0`
+
+The earlier agent-side compiler launch error does not prevent compilation from
+the owner's PowerShell. No upload/erase/serial soak is inferred from a build.
 
 ## Next acceptance gate
 
