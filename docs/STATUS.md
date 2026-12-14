@@ -10,7 +10,8 @@
 | Initial source | Serial heartbeat, two-address I2C probe, optional OLED adapter | Prepared |
 | Dependencies | Espressif32 7.0.1 / Arduino 2.0.17; SSD1306 2.5.13; GFX 1.11.11; BusIO 1.17.0 | Pinned |
 | PowerShell helper syntax | Parsed without syntax errors | Passed; does not prove Setup/Build succeeds |
-| Compilation | Agent-side compiler failed to launch with Windows Illegal System DLL Relocation; owner's D: build result not yet supplied | Pending verified result; subsequent CI results are per commit |
+| CI compilation | All three environments compiled on Ubuntu in [run 1](https://github.com/Ayaan1911/Blackwall/actions/runs/49355366411) for commit `66eb619a471bdb729c21b272606fe40e65e12f6b` | Passed |
+| Local Windows build | Agent-side compiler failed to launch with Windows Illegal System DLL Relocation; owner's D: build result not yet supplied | Pending owner result; separate from successful Ubuntu CI |
 | Firmware upload | No successful BLACKWALL upload confirmed | Pending |
 | USB serial 10-minute soak | No heartbeat capture/bench result supplied | Pending |
 | OLED identity/rendering | Controller, address, resolution and visible pixels not confirmed | Pending |
@@ -18,6 +19,21 @@
 
 The owner copied the scaffold to `D:\Projects\BLACKWALL` and started local setup/build.
 A running command is not proof of success. No phase is complete from this scaffold alone.
+
+## First successful compile
+
+[Firmware commit 66eb619](https://github.com/Ayaan1911/Blackwall/commit/66eb619a471bdb729c21b272606fe40e65e12f6b)
+passed [GitHub Actions run 1](https://github.com/Ayaan1911/Blackwall/actions/runs/49355366411).
+
+| Environment | Build result | Static RAM bytes | Application flash bytes |
+| --- | --- | ---: | ---: |
+| serial_smoke | Passed | 21,472 | 269,093 |
+| i2c_smoke | Passed | 21,800 | 285,929 |
+| oled_smoke | Passed | 21,960 | 300,941 |
+
+These are compiler size reports, not measured runtime free heap. No CI binaries
+were flashed to the reference board. The docs-only evidence update does not
+change the tested firmware.
 
 ## Next acceptance gate
 
