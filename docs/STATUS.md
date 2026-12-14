@@ -1,5 +1,116 @@
 # Verification status
 
+## Windows bench session — 2026-12-14/15 (IST)
+
+This section supersedes the initial scaffold's pending entries below. Phase 1
+remains incomplete until a clean USB serial stability test, OLED identity,
+visible output and absent-display recovery are physically verified.
+
+| Check | Actual evidence | Status |
+| --- | --- | --- |
+| Local history | Attached the previously unversioned D: folder to `origin/main` at `daf0250bf0a6ebc09e22af4ad2af00146834eab1`; inspected differences before restoring reviewed published files with owner approval | Passed; original files preserved privately |
+| Toolchain | Existing project Python 3.11.7, PlatformIO 6.1.19, Espressif32 7.0.1, Arduino 2.0.17, esptool 4.11.0, pyserial 3.5 | Reused on D: |
+| Current USB port | Metadata enumeration found COM9, Silicon Labs CP210x, VID:PID 10C4:EA60 | Detected; Bluetooth ports were not opened |
+| Chip/flash query | Helper Probe succeeded: ESP32-D0WD-V3 revision 3.1, flash manufacturer c4/device 6016, 4 MB | Passed in this agent session |
+| USB-only condition | Owner explicitly confirmed only USB connected and all external modules disconnected before upload | Confirmed |
+| Windows compilation | All three helper builds succeeded; source and binary hashes recorded below | Passed |
+| Firmware upload | Helper uploaded `serial_smoke` to COM9 at 115200; esptool verified written data hashes and hard-reset the board | Passed |
+| USB serial stability | 600.015 seconds after READY; 590 valid heartbeats plus 10 corrupted serial records; nine 2–3 second gaps between valid uptime records | Failed acceptance; cause unconfirmed |
+| OLED identity/wiring | Owner will provide photos/specifications later | Pending; no peripheral firmware uploaded |
+| OLED ACK/readable pixels/absent-display recovery | No physical tests performed | Pending |
+
+The original local files were preserved under `.cache/verification/initial/`;
+all 17 saved copies were checked against their originals with SHA-256 before
+the owner approved restoration. No published history was reset or force-pushed.
+Firmware source (`src/`, `include/`, `platformio.ini`) matches `daf0250bf`.
+The new host capture utility does not change firmware behavior.
+
+### Compilation and upload evidence
+
+All commands used `tools/blackwall.ps1`; no Setup or dependency upgrade ran.
+Upload required three missing filesystem packaging tools: existing compatible
+copies were reused from the installed toolchain, with every copied file hash
+verified, and placed on D:. These tools did not perform a filesystem upload.
+The missing OLED libraries were downloaded at their existing exact pins into
+D:-local `.pio/libdeps/`. The first network-blocked upload preparation and OLED
+library download were stopped before any serial write or source compilation
+failure. The subsequent upload/builds succeeded.
+
+| Environment | Static RAM bytes | Application flash bytes | Result |
+| --- | ---: | ---: | --- |
+| serial_smoke | 21,472 | 269,061 | Passed |
+| i2c_smoke | 21,800 | 285,849 | Passed |
+| oled_smoke | 21,960 | 300,837 | Passed |
+
+These are compiler size reports, separate from measured runtime heap. Final
+logs are under ignored `.cache/verification/`:
+`build-serial_smoke-final.log`, `build-i2c_smoke-final.log`,
+`build-oled_smoke-network.log`, `probe-COM9.log`, and
+`upload-serial_smoke-COM9-final.log`. Upload performed normal firmware-sector
+replacement only; no full-flash erase, eFuse burn or security-setting change ran.
+
+SHA-256 of produced binaries (not committed):
+
+| Environment | Firmware SHA-256 |
+| --- | --- |
+| serial_smoke | `f3a1d1ddfed118563a2606c861c081965aac8c6c0ec8f23839186e3dff7db58e` |
+| i2c_smoke | `f99f903f456b6c077e44d5187ad09b6ce27e413f53a597ab443ef19d4e40eb3a` |
+| oled_smoke | `d7582f0cf0107b7711edee58807f182a20957a5779e5e32328be9557b254bccf` |
+
+Capture-time file hashes are retained locally in
+`.cache/verification/tested-file-hashes.json`, including `src/main.cpp`:
+`9b437b4c2fb8c6e906863befaa627f1a30da6058b49bc93a470c0b21b8952828`.
+
+### Ten-minute physical serial test — failed acceptance
+
+- Power/wiring: USB only; OLED, servo, buzzer and RFID disconnected, as explicitly
+  confirmed by the owner. Only `serial_smoke` was uploaded.
+- Capture: COM9 at 115200; started 2026-12-14 23:58:23 IST, ended approximately
+  2026-12-15 00:08:24 IST. The deliberate EN/RTS startup reset is excluded.
+  A monotonic deadline measured 600.015 seconds after `[CORE] READY`.
+- Startup observed: `BLACKWALL | Phase 1 smoke | 0.1.0`,
+  `chip=ESP32-D0WD-V3 rev=3 cores=2 flash_bytes=4194304 reset=1`, and
+  `[CORE] READY`. The Arduino API prints revision 3; the esptool query separately
+  identified the full revision as 3.1.
+- 600 runtime serial records arrived; 590 parsed as complete heartbeats, with
+  valid device uptimes increasing from 1,000 to 600,000 ms. Ten records contain
+  64 bytes of `0xff` replacing part of a heartbeat. Their cause is not established.
+- Nine gaps between valid uptime records exceed 1.5 seconds: eight are 2,000 ms
+  and one is 3,000 ms. Every gap contains one or two corrupted records. This
+  prevents a clean heartbeat continuity pass; it does not establish a CPU stall.
+- Consecutive runtime record arrival intervals, including damaged records, were
+  984–1,016 ms. No host-only delivery delay over 1.5 seconds was observed.
+- All valid samples reported free heap 350,492 bytes and minimum heap 345,124
+  bytes, including the final five minutes. No valid uptime regression, later
+  startup banner, watchdog, brownout or reboot message was observed. Damaged
+  records limit what can be concluded; this is not an overall stability pass.
+- The port was closed reliably. The helper returned exit code 1 for failed
+  acceptance, not a Windows port access error. No port conflict was encountered.
+
+Private evidence directory: `.cache/verification/serial-20261214-235823/`.
+It contains `serial.raw`, `serial.txt`, `serial.jsonl`, the original `summary.json`,
+and the exact `capture-tool-used.py` snapshot. `reviewed-analysis.json` explicitly
+counts corruption and labels gaps as observed intervals between valid records;
+it was generated offline after improving the analyzer. Original evidence hashes
+were verified again, and the original summary was preserved.
+
+- Raw serial SHA-256: `607465e07df3d6828ef1d32c9c87c290a25420efb06ef610282a5d328aed51b1`
+- Original summary SHA-256: `5ef01a37670e3051585a0ef6c23be6a314023c8fd6ebeb081dbba3e2033a2dea`
+- Capture tool used SHA-256: `15493117d5f3834915564c69e7e2c42f9264bf8b0fe77eaec2430d0d6fa9dd8a`
+
+### Host capture verification
+
+The helper's `Capture` action records raw bytes and timestamped lines at 115200,
+uses a real monotonic deadline, finite read timeouts and reliable port cleanup,
+and reports observed uptime intervals separately from host delivery delays and
+serial corruption. Twelve synthetic
+tests passed, including missing heartbeats, uptime regression/reset, host delay,
+declining heap, missing startup/tail, short captures, silent-device deadline and
+disconnect cleanup. Follow-up checks ensure corrupted extra lines cannot pass
+and a reset sharing READY's host timestamp is not excluded. These are host
+utility checks, not physical acceptance.
+Evidence: `.cache/verification/capture-tests-final.log`.
+
 ## Initial scaffold — 2026-12-14
 
 | Check | Evidence | Status |
@@ -51,15 +162,18 @@ Local I2C/OLED builds and physical runtime tests are not confirmed by this outpu
 The earlier agent-side compiler launch error does not prevent compilation from
 the owner's PowerShell. No upload/erase/serial soak is inferred from a build.
 
-## Next acceptance gate
+## Remaining acceptance gates
 
-1. Record a successful build with its commit and environment. GitHub Actions proves
-   a runner build, not a successful Windows toolchain installation.
-2. Upload `serial_smoke` with external modules disconnected.
-3. Observe 10 minutes without unexplained resets, progressive heap loss or heartbeat
-   gaps over 1.5 seconds; record banner/reset reason/flash size.
-4. Verify OLED labels/specification, then run I2C and display smoke tests.
-5. Record visible output and absent-display recovery before completing Phase 1.
+1. Keep all external modules disconnected. Power down and reseat or try a known
+   good USB data cable/connection; these are troubleshooting steps, not a proven
+   diagnosis. Detect the current CP210x port and repeat the full 600-second capture.
+   Investigate any recurring corruption without excluding it or shortening the test.
+2. Verify OLED printed pin labels, supported voltage, controller and resolution.
+3. With power disconnected, wire the verified compatible OLED; run `i2c_smoke`
+   at only 0x3c/0x3d, then configure `oled_smoke` to match the verified module.
+4. Have the owner confirm readable BLACKWALL/uptime/heap pixels physically.
+5. Power down, disconnect OLED and reboot the matching OLED firmware; confirm
+   a display error and continuing serial heartbeat before completing Phase 1.
 
 For each phase, add commit, hardware/power/wiring, acceptance checks and actual
 result. Label simulated, unverified or deferred results. CI alone cannot complete

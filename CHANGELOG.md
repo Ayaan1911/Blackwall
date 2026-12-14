@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Verified all three Windows smoke builds and USB-only `serial_smoke` upload on
+  the freshly detected COM9 CP210x; repeated chip/4 MB flash identification.
+  The full ten-minute capture failed serial continuity acceptance: 10 corrupted
+  records left nine 2–3 second gaps between valid heartbeats. Heap stayed constant;
+  no reset/watchdog/brownout was observed. Cause remains unconfirmed; OLED tests
+  remain pending, and no phase-complete tag was created. See STATUS for evidence.
+- Added bounded serial capture with raw/timestamped private evidence, a monotonic
+  ten-minute deadline, finite reads, cleanup and separate host/device gap analysis.
+- Added twelve synthetic capture/analyzer checks to local validation and CI.
+- Corrected the pinned helper's upgrade-check interval: zero triggered a network
+  check after every command rather than disabling checks.
 - Added classic ESP32 Phase 0/1 scaffold: serial heartbeat, targeted I2C probe
   and optional SSD1306 display test.
 - Added pinned dependencies, upstream notices and a targeted reuse audit.

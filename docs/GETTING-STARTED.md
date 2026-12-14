@@ -61,6 +61,32 @@ uploadfs, or burn eFuses. Upload replaces firmware; it is not a secure erasure
 of old data. Monitor uses 115200 baud; Ctrl+C releases the port. If the banner
 was missed, tap EN/RESET once after opening Monitor.
 
+For a bounded Phase 1 stability capture, close Monitor first and keep all
+external modules disconnected:
+
+```powershell
+.\tools\blackwall.ps1 Capture -Port COM9 -DurationSeconds 600 -ResetOnOpen
+```
+
+Use the currently detected CP210x port. Capture verifies USB VID:PID 10C4:EA60
+before opening it at 115200 baud. `-ResetOnOpen` deliberately resets the board
+through EN/RTS to capture startup; that reset is excluded from the stability
+window. Without the switch, tap EN/RESET while Capture waits for startup.
+Do not reset or disconnect the board during the timed window.
+
+Capture waits at most 60 seconds for `[CORE] READY`, then measures 600 seconds
+with a monotonic clock and finite serial read timeouts. It releases the port in
+`finally`, including on interruption or read failure. Raw bytes, readable text,
+host timestamps and a JSON summary stay in an ignored
+`.cache/verification/serial-*` directory. It prints progress every 30 seconds.
+Short captures never pass the ten-minute gate. Review startup, device uptime
+intervals, host delivery delays, corrupted lines, reset/fault messages and heap observations;
+upload success alone does not pass stability. Variable heap in the final half
+requires review rather than an automatic pass. Keep raw captures out of Git.
+Corruption fails acceptance even when the remaining heartbeats look regular.
+A gap between valid uptime records can reflect damaged serial output; it does
+not by itself establish that the device stopped scheduling heartbeats.
+
 Expected serial output includes `BLACKWALL`, chip/flash information,
 `[CORE] READY`, and one uptime/free-heap line per second. Follow the acceptance
 checks before adding the OLED.

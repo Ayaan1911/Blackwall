@@ -1,10 +1,12 @@
 param(
-    [ValidateSet('Setup', 'Build', 'Ports', 'Probe', 'Upload', 'Monitor')]
+    [ValidateSet('Setup', 'Build', 'Ports', 'Probe', 'Upload', 'Monitor', 'Capture')]
     [string]$Action = 'Build',
     [ValidateSet('serial_smoke', 'i2c_smoke', 'oled_smoke')]
     [string]$Environment = 'serial_smoke',
     [ValidatePattern('^COM[1-9][0-9]*$')][string]$Port,
-    [string]$Python
+    [string]$Python,
+    [ValidateRange(1, 3600)][int]$DurationSeconds = 600,
+    [switch]$ResetOnOpen
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
@@ -17,7 +19,9 @@ $env:PLATFORMIO_PACKAGES_DIR = Join-Path $env:PLATFORMIO_CORE_DIR 'packages'
 $env:PIP_CACHE_DIR = Join-Path $projectRoot '.cache\pip'
 $env:PYTHONDONTWRITEBYTECODE = '1'
 $env:PLATFORMIO_SETTING_ENABLE_TELEMETRY = 'No'
-$env:PLATFORMIO_SETTING_CHECK_PLATFORMIO_INTERVAL = '0'
+# Core 6.1.19 treats 0 as "check after every command", causing offline delays.
+# Defer background upgrade checks for this pinned verification toolchain.
+$env:PLATFORMIO_SETTING_CHECK_PLATFORMIO_INTERVAL = '36500'
 $env:TEMP = Join-Path $projectRoot '.cache\temp'
 $env:TMP = $env:TEMP
 New-Item -ItemType Directory -Path $env:TEMP -Force | Out-Null
@@ -58,5 +62,14 @@ switch ($Action) {
     'Monitor' {
         if (!$Port) { throw 'Specify -Port COMx.' }
         Invoke-Checked $pio @('device', 'monitor', '--port', $Port, '--baud', '115200')
+    }
+    'Capture' {
+        if (!$Port) { throw 'Specify the detected CP210x -Port COMx.' }
+        $captureDirectory = Join-Path $projectRoot ('.cache\verification\serial-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+        $captureArgs = @((Join-Path $PSScriptRoot 'serial_capture.py'), '--port', $Port,
+                         '--seconds', "$DurationSeconds", '--output', $captureDirectory)
+        if ($ResetOnOpen) { $captureArgs += '--reset-on-open' }
+        Write-Output "Serial evidence: $captureDirectory"
+        Invoke-Checked $venvPython $captureArgs
     }
 }
