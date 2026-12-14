@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reviewed OLED/ESP32 photographs and recorded the provisional 3.3 V I2C
+  wiring plan. Rebuilt `i2c_smoke` for the bench probe; hardware tests await
+  power-off wiring confirmation. Controller and geometry remain unverified.
 - Retested the USB-only serial firmware after the owner reseated the cable into
   the laptop: a full 600.016-second run passed with 600 complete heartbeats,
   zero runtime corruption or resets, exact 1,000 ms device uptime steps, and

@@ -25,12 +25,34 @@ Power down before wiring. Read the labels on your module rather than assuming
 physical pin order. Verify the module supports 3.3 V and that bus pull-ups do not
 raise ESP32 inputs above 3.3 V.
 
+### Photo review for the reference OLED — 2026-12-15
+
+The front photo, with the screen upright and its connector at the top, shows
+`GND`, `VDD`, `SCK`, `SDA` left to right. The back photo reads approximately
+`RG0.96 IIC V2.0` and `24.7x27x1.2`; it shows four soldered header pins, a
+30-contact display flex and populated passives. The ESP32 front photo shows
+printed `G22`, `G21`, `GND` and `3V3` labels on accessible male headers.
+These observations support an I2C module and the mapping below. `SCK` is the
+clock line on this module; it is not an instruction to use SPI. The photographs
+do not expose an IC marking or prove the controller, pixel geometry or supply
+range. A separate build with the same PCB marking and pin order reports 3.3 V
+operation and SSD1306 128x64, but that is reference evidence for a lookalike,
+not proof of this specimen:
+https://github.com/InsertCart/smartwatch-with-sensors-and-OLED-screen-data-using-nRF
+
+For a conservative initial I2C probe, connect only this OLED to the ESP32 with
+USB unplugged. Use 3V3 for `VDD`; never use 5V/VIN. This keeps the OLED supply
+and any pull-ups no higher than the ESP32's 3.3 V domain. Use female-to-female
+jumpers directly on the photographed male headers if they fit securely; the
+breadboard is optional. Read each printed label at both ends before connection.
+Wait for the owner's completed-wiring confirmation before applying USB power.
+
 | Verified OLED label | Classic ESP32 connection |
 | --- | --- |
 | GND | GND |
-| VCC (3.3 V capable module only) | 3V3 |
+| VDD (reference module; 3.3 V-only provisional test) | 3V3 |
+| SCK (I2C clock on this four-pin module) | GPIO22 / G22 |
 | SDA | GPIO21 |
-| SCL | GPIO22 |
 
 Run `i2c_smoke` once. Status 0 is ACK; all other results need investigation.
 The probe covers 0x3c/0x3d only and does not identify the controller. Check a

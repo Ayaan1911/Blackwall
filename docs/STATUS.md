@@ -1,5 +1,21 @@
 # Verification status
 
+## OLED preparation — 2026-12-15 (IST)
+
+Reviewed the owner's front/back OLED and ESP32 photographs. The OLED front is
+printed `GND`, `VDD`, `SCK`, `SDA`; the back appears marked `RG0.96 IIC V2.0`.
+Four soldered pins and the PCB marking support an I2C interface. A separately
+documented board with this marking/pin order uses 3.3 V and SSD1306 128x64,
+which justifies a provisional 3.3 V-only probe, not a confirmed controller or
+geometry for this specimen. See HARDWARE for the evidence and mapping.
+
+The existing `i2c_smoke` environment was rebuilt locally using the project
+helper and passed. Build log: ignored `.cache/verification/build-i2c-physical-prep.log`.
+No peripheral upload, I2C ACK, pixel observation or missing-display test is yet
+claimed. The owner confirmed USB is unplugged and the servo, buzzer and RFID
+are disconnected. OLED wiring is being guided one connection at a time; no
+completed wiring or power-on confirmation has been received.
+
 ## USB serial retest — 2026-12-15 (IST)
 
 The owner confirmed USB-only wiring with every external module disconnected and
