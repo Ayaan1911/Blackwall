@@ -1,10 +1,51 @@
 # Verification status
 
+## USB serial retest — 2026-12-15 (IST)
+
+The owner confirmed USB-only wiring with every external module disconnected and
+reseated the USB cable directly into the laptop. Port enumeration again identified
+COM9 as the CP210x adapter (VID:PID 10C4:EA60); Bluetooth ports were not opened.
+The existing `serial_smoke` firmware was used without another build or upload.
+
+`tools/blackwall.ps1 Capture -Port COM9 -DurationSeconds 600 -ResetOnOpen`
+completed its bounded run. The deliberate startup reset was excluded from the
+600.016-second window after `[CORE] READY`. During that window:
+
+| Check | Observation | Result |
+| --- | --- | --- |
+| Startup | BLACKWALL banner; ESP32-D0WD-V3 rev 3; 4,194,304 flash bytes; `[CORE] READY` | Passed (esptool separately identifies revision 3.1) |
+| Serial integrity | 600 complete heartbeat lines, zero corrupted runtime lines | Passed |
+| Device continuity | Uptime 1,000 through 600,000 ms; all 599 intervals exactly 1,000 ms | Passed; no gap over 1.5 s |
+| Host delivery | No host-only delay over 1.5 s; first heartbeat 0.641 s after READY, final heartbeat 0.375 s before deadline | Passed |
+| Resets/faults | No runtime reset, watchdog, panic or brownout message | Passed |
+| Heap | Free heap 350,492 bytes and minimum heap 345,124 bytes in every valid sample, including the final half | Passed |
+| Cleanup | Port closed; capture error null | Passed |
+
+The capture produced many partial lines before the deliberate reset and READY.
+They remain in the raw log and are excluded only as startup data. Their cause is
+unconfirmed. The prior failed 600-second capture and its ten damaged runtime
+records remain preserved; the clean retest does not erase that observation or
+prove which part of the earlier serial path caused it.
+
+Private evidence is under `.cache/verification/serial-20261215-004720/`:
+`serial.raw`, `serial.jsonl`, `serial.txt`, and `summary.json`. The summary's
+three raw/timestamped file hashes were independently rechecked. Raw serial
+SHA-256: `ae7dff2496caebb30eb5df11f612f12dc8e6cbdf079a26eb573cda619884053b`.
+The source revision is `5284ee975d2739380ce868b3f12ab988fefa28f3`;
+the uploaded firmware remains the previously recorded serial image with SHA-256
+`f3a1d1ddfed118563a2606c861c081965aac8c6c0ec8f23839186e3dff7db58e`.
+
+The owner reports OLED front labels, left to right: GND, VDD, SCK, SDA. These
+identify printed pin names only. A back-side photo or product specification is
+needed to establish supported supply voltage, controller and resolution before
+wiring or a peripheral upload. The physical I2C, visible pixel and absent-display
+recovery gates remain pending. Phase 1 is incomplete; no verification tag exists.
+
 ## Windows bench session — 2026-12-14/15 (IST)
 
-This section supersedes the initial scaffold's pending entries below. Phase 1
-remains incomplete until a clean USB serial stability test, OLED identity,
-visible output and absent-display recovery are physically verified.
+This section preserves the earlier failed capture. The newer clean serial retest
+above supersedes its serial acceptance status; Phase 1 remains incomplete until
+OLED identity, visible output and absent-display recovery are verified.
 
 | Check | Actual evidence | Status |
 | --- | --- | --- |
@@ -164,15 +205,12 @@ the owner's PowerShell. No upload/erase/serial soak is inferred from a build.
 
 ## Remaining acceptance gates
 
-1. Keep all external modules disconnected. Power down and reseat or try a known
-   good USB data cable/connection; these are troubleshooting steps, not a proven
-   diagnosis. Detect the current CP210x port and repeat the full 600-second capture.
-   Investigate any recurring corruption without excluding it or shortening the test.
-2. Verify OLED printed pin labels, supported voltage, controller and resolution.
-3. With power disconnected, wire the verified compatible OLED; run `i2c_smoke`
+1. Verify the OLED's supported voltage, controller and resolution from a clear
+   back-side photo or product specification. Front labels are recorded above.
+2. With power disconnected, wire the verified compatible OLED; run `i2c_smoke`
    at only 0x3c/0x3d, then configure `oled_smoke` to match the verified module.
-4. Have the owner confirm readable BLACKWALL/uptime/heap pixels physically.
-5. Power down, disconnect OLED and reboot the matching OLED firmware; confirm
+3. Have the owner confirm readable BLACKWALL/uptime/heap pixels physically.
+4. Power down, disconnect OLED and reboot the matching OLED firmware; confirm
    a display error and continuing serial heartbeat before completing Phase 1.
 
 For each phase, add commit, hardware/power/wiring, acceptance checks and actual

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Retested the USB-only serial firmware after the owner reseated the cable into
+  the laptop: a full 600.016-second run passed with 600 complete heartbeats,
+  zero runtime corruption or resets, exact 1,000 ms device uptime steps, and
+  constant free/minimum heap. The earlier failed raw capture remains preserved;
+  its cause is unconfirmed. Recorded OLED front pin labels, with electrical and
+  display identity still pending.
 - Verified all three Windows smoke builds and USB-only `serial_smoke` upload on
   the freshly detected COM9 CP210x; repeated chip/4 MB flash identification.
   The full ten-minute capture failed serial continuity acceptance: 10 corrupted
