@@ -1,0 +1,34 @@
+# Verification status
+
+## Initial scaffold — 2026-12-14
+
+| Check | Evidence | Status |
+| --- | --- | --- |
+| Chip identity | Owner supplied successful esptool 4.11.0 output: ESP32-D0WD-V3, revision 3.1, dual core, 240 MHz, 40 MHz crystal | Confirmed on reference board |
+| Flash capacity | Same query reported manufacturer c4/device 6016, 4 MB flash | Confirmed on reference board |
+| USB adapter | CP210x, VID:PID 10C4:EA60; COM9 on owner's machine | Detected; port varies by machine |
+| Initial source | Serial heartbeat, two-address I2C probe, optional OLED adapter | Prepared |
+| Dependencies | Espressif32 7.0.1 / Arduino 2.0.17; SSD1306 2.5.13; GFX 1.11.11; BusIO 1.17.0 | Pinned |
+| PowerShell helper syntax | Parsed without syntax errors | Passed; does not prove Setup/Build succeeds |
+| Compilation | Agent-side compiler failed to launch with Windows Illegal System DLL Relocation; owner's D: build result not yet supplied | Pending verified result; subsequent CI results are per commit |
+| Firmware upload | No successful BLACKWALL upload confirmed | Pending |
+| USB serial 10-minute soak | No heartbeat capture/bench result supplied | Pending |
+| OLED identity/rendering | Controller, address, resolution and visible pixels not confirmed | Pending |
+| Servo/buzzer/RC522 | Not initialized; electrical details not verified | Deferred |
+
+The owner copied the scaffold to `D:\Projects\BLACKWALL` and started local setup/build.
+A running command is not proof of success. No phase is complete from this scaffold alone.
+
+## Next acceptance gate
+
+1. Record a successful build with its commit and environment. GitHub Actions proves
+   a runner build, not a successful Windows toolchain installation.
+2. Upload `serial_smoke` with external modules disconnected.
+3. Observe 10 minutes without unexplained resets, progressive heap loss or heartbeat
+   gaps over 1.5 seconds; record banner/reset reason/flash size.
+4. Verify OLED labels/specification, then run I2C and display smoke tests.
+5. Record visible output and absent-display recovery before completing Phase 1.
+
+For each phase, add commit, hardware/power/wiring, acceptance checks and actual
+result. Label simulated, unverified or deferred results. CI alone cannot complete
+a physical acceptance gate.
