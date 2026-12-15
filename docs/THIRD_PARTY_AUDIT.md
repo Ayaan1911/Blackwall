@@ -1,0 +1,23 @@
+# Third-party candidate screen (15 Dec 2026)
+
+Screening only: repository metadata/README claims are not source-license or ESP32-2.0.17 compatibility proof. No new candidate code is imported by this planning update. Before use, pin a tag/commit, inspect exact imported files and dependencies, review the full LICENSE/NOTICE, compile for classic ESP32, measure RAM/flash, and record attribution. Existing selected display code/libraries remain documented in [REUSE-AUDIT](REUSE-AUDIT.md).
+
+| Project / exact repository | Checked revision | License screen | Dependencies / board claim / feature | Risk and resource evidence | Decision / attribution |
+| --- | --- | --- | --- | --- | --- |
+| [Own attendance firmware](https://github.com/Ayaan1911/ESP32-RFID-Attendance-System) | 2fe4979f2b81aed5f79a59f1696ced9ac93b47f9 | MIT verified in earlier audit | Classic esp32dev OLED/RC522; OLED adapter already adapted | Display tested; RFID attendance logic and storage bounds unsuitable wholesale | Adapt selected drivers; retain MIT notice; measure later imports |
+| [Own ML IDS](https://github.com/Ayaan1911/Lightweight-ML-IOT-ids) | Not pinned | License unverified | Training/benchmark ideas; packet-flow features likely unavailable on device | Model/data mismatch; no footprint measured | Method inspiration only pending audit |
+| [Own Zero Cyber Deck](https://github.com/Ayaan1911/Zero-Cyber-Deck) | Not pinned | MIT metadata only | Desktop diagnostics/audit concepts | No BLACKWALL build or footprint | Inspiration only pending source audit |
+| [ESP32 Wi-Fi BLE Surveyor](https://github.com/wnerq/ESP32-WiFi-BLE-Surveyor) | 31e77480085e8ff50a20ec70c9c1c30dabeef592 | MIT metadata only | ESP32 survey/logger claims Wi-Fi/BLE history, channel analysis and web/CSV | Core version, dependencies, memory and transmission behavior unverified | Pattern study; no import |
+| [ESP32 IoT Scout](https://github.com/LucaBiancorosso/ESP32_IoT_Scout) | ee3aee94485be5394602a753829f8f22cf9738be | MIT metadata only | Wi-Fi anomaly ideas; classic board claim unverified here | Rogue-device attribution can overclaim; footprint unknown | Rules inspiration only |
+| [Arduino WiFi Analyzer](https://github.com/Vulfid/arduinoWiFiAnalyzer) | b5210ef191ca88c02a58c0462b4d9b7b33b4110e | MIT metadata only | Channel/display ideas; exact board/dependencies not reviewed | Channel estimates are not throughput guarantees | Visualization inspiration only |
+| [ESP32 WiFi Sniffer](https://github.com/soeren777/esp32-wifi-sniffer) | 4a503fa987a5723909dc4c94628e5ffde868f45e | MIT metadata only | Passive management-frame ideas/export | Content collection and RAM/CPU risk; no source review | Defer WATCHTOWER; use bounded counts only |
+| [NimBLE-Arduino](https://github.com/h2zero/NimBLE-Arduino) | Version not pinned | Apache-2.0 metadata; full NOTICE pending | BLE advertising/GATT APIs; ESP32 listed | 2.x API changes and 2.0.17 core compatibility need compile; footprint unknown | Candidate for PHANTOM, pin and audit later |
+| [Espressif ESP-IDF](https://github.com/espressif/esp-idf) | Installed Arduino core 2.0.17 SDK subset | Component-specific licenses | Official Wi-Fi/crypto APIs | Match installed header/API and SDK notices; measure | Prefer existing platform APIs |
+| [Toxiproxy](https://github.com/Shopify/toxiproxy) | 49299d8838525126e09c85ebe0ba89940a3261e5 | MIT metadata only | Desktop TCP fault injection | Host-only; never route unrelated traffic; footprint on ESP32 none | CHAOS lab candidate, no MCU import |
+| [ESP-DASH](https://github.com/ayushsharma82/ESP-DASH) | Not pinned | GPL-3.0 metadata and README | Dashboard UI | License obligations and MCU resource cost; not measured | Prefer small static UI; no import |
+| [ESP32Servo](https://github.com/madhephaestus/ESP32Servo) | Not pinned | LGPL-2.1-or-later README; full release audit pending | Servo control | Current README targets Arduino core 3.x; installed 2.0.17, plus power unknown | Defer; no import |
+| [emlearn](https://github.com/emlearn/emlearn) | Not pinned | MIT metadata/README | Embedded inference | Need observable-feature dataset, measured accuracy and footprint | Defer |
+| [Bruce firmware](https://github.com/BruceDevices/firmware) | Not pinned | AGPL-3.0 metadata | Multifunction architecture | Large/offensive scope and copyleft duties | Inspiration only, no code |
+| [NanoC6 honeypot](https://github.com/7h30th3r0n3/NanoC6-ESP32-Honeypot) | Not pinned | License unverified | Decoy services | Logs all client input; unacceptable for BLACKWALL GHOST | Reject source import |
+
+Do not infer code compatibility from a generic ESP32 label or a repository's popularity. Direct source reuse must include the exact file, commit, license text, attribution and measured binary/heap delta.

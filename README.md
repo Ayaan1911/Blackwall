@@ -9,7 +9,7 @@ nor a network traffic-blocking firewall.
 
 ## Current state
 
-**Phase 0/1: hardware identification and smoke-test scaffold.**
+**Phase 0/1 smoke groundwork verified; next: CORE stabilization and SPECTRE MVP.**
 
 - Reference board identified by an owner-run esptool query: classic
   **ESP32-D0WD-V3, revision 3.1, 4 MB flash**.
@@ -19,15 +19,20 @@ nor a network traffic-blocking firewall.
 - Compilation and physical acceptance are tracked separately in
   [STATUS](docs/STATUS.md). Prepared source is not a completed hardware test.
 
-Discovery, anomaly scoring, decoy services, signed authorization, dashboard,
-ML and actuators are planned; they are not implemented in this scaffold.
+The serial and OLED bench gates have passed. Wireless discovery, anomaly scoring,
+dashboard, lab modes, cryptographic approval, ML and actuators remain planned.
+See [PROGRESS](docs/PROGRESS.md) for the current verified state.
 
 ## Planned modules
 
 | Module | Purpose |
 | --- | --- |
 | CORE | Scheduling, validated configuration, bounded logs and health |
-| SPECTRE | Authorized Wi-Fi/BLE discovery and metadata |
+| SPECTRE | Authorized 2.4 GHz Wi-Fi discovery and channel estimates |
+| PHANTOM | BLE advertisement diagnostics and own-device presence |
+| TRACE | Health checks for explicitly configured services |
+| WATCHTOWER | Bounded lab management-frame counts |
+| CHAOS | Safe fault simulation against owned software services |
 | SENTINEL | Baselines, explainable anomaly scores and eventual on-device ML |
 | GHOST | Harmless decoy services on an isolated lab network |
 | AEGIS | Signed, scoped approvals with deliberate local confirmation |
@@ -64,7 +69,10 @@ until its power supply and wiring are verified.**
 
 ## Development and verification
 
+- [Product scope and module behavior](docs/PRODUCT_SPEC.md)
+- [Current progress and next milestone](docs/PROGRESS.md)
 - [Phased roadmap and acceptance tests](docs/ROADMAP.md)
+- [Third-party candidate screen](docs/THIRD_PARTY_AUDIT.md)
 - [Hardware and wiring gates](docs/HARDWARE.md)
 - [Source, license and compatibility audit](docs/REUSE-AUDIT.md)
 - [Evidence and outstanding checks](docs/STATUS.md)
