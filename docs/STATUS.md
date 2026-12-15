@@ -1,5 +1,32 @@
 # Verification status
 
+## NEXUS local snapshot checkpoint — 2026-12-16 (IST)
+
+The first NEXUS view reads a completed ignored `spectre_session.py` capture
+containing the firmware's existing `EVENTS` response. It imports the latest
+complete snapshot of at most four ring events. The host tool does not open a
+serial port or send device, scan or Wi-Fi commands; no firmware change was
+needed. Raw SSID and BSSID fields are validated and discarded during import.
+The localhost page shows a device-uptime timeline, and authenticated JSON/CSV
+routes export the same redacted event fields. Dynamic page text is HTML-escaped.
+
+The Python 3.11 standard-library server binds only `127.0.0.1`. Every route,
+including unknown routes and rejected write methods, checks HTTP Basic access
+with a local token stored under ignored `.cache/nexus/`; Host headers are also
+limited to loopback names. The response forbids caching and framing. No token,
+raw capture or local AP identifier is committed. Usage is in [NEXUS](NEXUS.md).
+
+Verification: the D:-local Python passed syntax compilation and four synthetic
+unittest methods covering bounded event parsing, complete ring snapshot order,
+redaction, HTML escaping, JSON/CSV format, authentication for page/export and
+unknown routes, read-only method rejection, and loopback binding/Host checks.
+Importing one existing private board capture returned one redacted
+`known_ap_not_seen` event. This is a host software and existing-evidence check;
+NEXUS has **not** had a new board or reboot test. It is a static imported
+snapshot, not live history. The volatile firmware ring, missing cooldown and
+persistent baseline, OLED/dashboard agreement, physical channel-change gate,
+and unresolved pre-READY serial repetition remain open.
+
 ## SENTINEL known AP event increment — 2026-12-16 (IST)
 
 A volatile version 1 baseline now snapshots one scoped AP's broadcast SSID,
