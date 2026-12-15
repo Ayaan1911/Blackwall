@@ -52,7 +52,10 @@ class NexusParsingTests(unittest.TestCase):
                             "started_utc": "2026-12-16T00:00:00+00:00"}), encoding="utf-8")
             lines = [event_line(), "[SENTINEL] stored_events=2/4",
                      event_line(uptime=4600),
-                     event_line(reason="known_ap_not_seen", seen=0, uptime=9000)]
+                     event_line(reason="known_ap_not_seen", seen=0, uptime=9000),
+                     "[SENTINEL] cooldown_armed=1 reason=known_ap_not_seen "
+                     "suppressed=2 last_suppressed_uptime_ms=9200 "
+                     "cooldown_ms=300000 epoch=boot"]
             (folder / "serial.jsonl").write_text(
                 "".join(json.dumps({"host_s": i, "text": line}) + "\n"
                         for i, line in enumerate(lines)), encoding="utf-8")

@@ -30,3 +30,31 @@ validation, ring-order and identity checks without scanning or writing NVS.
 `known_ap_not_seen` means the target was not observed in three adequate scan
 windows. It does not prove continuous absence or an attack. Scan errors,
 insufficient coverage and an interrupted session have separate reasons.
+
+## Alert policy
+
+An adequate `known_ap_not_seen` result raises a visibility alert. `scan_failed`
+and `coverage_insufficient` raise separate scan-health alerts; neither is
+described as AP absence. `known_ap_seen` is retained as evidence with
+`alert=none` and ends the previous alert condition. An interrupted session,
+including operator `STOP`, is retained as an operational event with
+`alert=none`. These labels describe measurements, not attacks.
+
+The first alert of a reason is retained in the four-event history. Another
+alert of that same reason within **300,000 ms (five minutes)** is reported over
+serial as `alert=suppressed` with its reason, age, coverage, errors and running
+suppression count; it does not consume a ring slot or write NVS. `EVENTS`
+includes the latest in-RAM suppression count and uptime after its event lines.
+At the cooldown boundary, or when the alert reason changes, a new alert is
+retained and the count restarts. A normal seen observation disarms cooldown so
+a later absence is a new alert. Operational STOP does not change cooldown.
+
+Cooldown state and suppression counts are **volatile**. Boot explicitly resets
+them, while restoring the older event ring as history; the first new alert
+after reboot is eligible immediately. Uptime is extended from the continuously
+polled 32-bit `millis()` clock, so its wrap does not shorten or extend the
+five-minute interval. Historical event timestamps remain 32-bit boot uptime;
+they are not wall-clock times and cannot order events across reboots on their
+own. The existing NVS version 1 record is unchanged. Capturing serial output
+preserves the per-session suppression explanation; a reboot clears the in-RAM
+count.

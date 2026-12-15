@@ -61,3 +61,11 @@ constexpr SentinelReason decideSession(const SentinelSessionSummary &sample,
          : sample.observations ? SentinelReason::known_ap_seen
          : SentinelReason::known_ap_not_seen;
 }
+
+constexpr SentinelReason decideSessionEnd(const SentinelSessionSummary &sample,
+                                          bool baselineConfigured, bool sameIdentity,
+                                          bool operatorStopped) {
+    return !baselineConfigured || !sameIdentity ? SentinelReason::not_applicable
+         : operatorStopped ? SentinelReason::session_incomplete
+         : decideSession(sample, baselineConfigured, sameIdentity);
+}

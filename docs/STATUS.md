@@ -1,5 +1,35 @@
 # Verification status
 
+## SENTINEL alert policy checkpoint — 2026-12-16 (IST)
+
+The newly built firmware classifies an adequately sampled known-AP absence as a
+visibility alert, scan failure and insufficient coverage as separate scan-health
+alerts, normal presence as non-alert evidence, and operator STOP as a non-alert
+operational event. A repeated alert of the same reason within 300,000 ms is
+printed with reason, age, coverage, errors and a suppression count, but does
+not consume a four-event ring slot or queue an NVS write. At the boundary or
+when the reason changes, a new event is retained. Presence disarms cooldown;
+STOP leaves it alone. `EVENTS` prints the in-RAM cooldown summary after the
+unchanged version 1 event lines, preserving NEXUS import compatibility.
+
+Cooldown state is deliberately volatile and resets on boot; restored NVS
+events are historical evidence, not current cooldown state. A continuously
+polled 64-bit extension of `millis()` handles its 32-bit wrap. The NVS record
+version and layout are unchanged. See [SENTINEL](SENTINEL.md) for the exact
+policy and limits.
+
+Verification: synthetic C++11 static assertions passed with the pinned
+classic-ESP32 compiler for normal presence, first alert, repeated alert inside
+and at the cooldown boundary, changed reason, STOP versus scan failure,
+reboot reset and uptime wrap. All four firmware environments compiled with
+`TEMP` and `TMP` set to ignored `.cache/tmp`; `spectre_smoke` used 44,480 bytes
+static RAM and 796,537 bytes application flash. Four NEXUS host tests passed,
+including an EVENTS snapshot followed by the new cooldown status line. This
+new policy has **not** been uploaded or tested on a board. Earlier hotspot
+and persistence hardware evidence remains valid for the
+previous firmware checkpoint. Physical router channel change, OLED/dashboard
+agreement, live NEXUS updates and pre-READY serial repetition remain open.
+
 ## SENTINEL NVS checkpoint — 2026-12-16 (IST)
 
 Firmware now uses a bounded, versioned, checksummed NVS blob for one baseline

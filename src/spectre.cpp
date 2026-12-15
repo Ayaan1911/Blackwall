@@ -2,6 +2,7 @@
 #ifdef BW_SPECTRE
 #include "sentinel_channel.h"
 #include "sentinel_session.h"
+#include "sentinel_policy.h"
 #include "sentinel_store.h"
 #include <Arduino.h>
 #include <Preferences.h>
@@ -24,6 +25,14 @@ SentinelBaselineV1 baseline = {};
 SentinelEventV1 eventRing[kSentinelEventCapacity] = {};
 uint8_t eventNext = 0;
 uint8_t eventCount = 0;
+bool alertArmed = false;
+SentinelReason lastAlertReason = SentinelReason::not_applicable;
+uint64_t lastAlertAtMs = 0;
+uint32_t suppressedCount = 0;
+uint32_t lastSuppressedUptimeMs = 0;
+bool clockReady = false;
+uint32_t lastClockRawMs = 0;
+uint64_t extendedClockMs = 0;
 bool storeBlocked = false;
 bool storeDirty = false;
 uint32_t storeDueAt = 0;
@@ -38,6 +47,18 @@ uint32_t coveredMs = 0;
 uint32_t startedAt = 0;
 uint32_t scanStartedAt = 0;
 uint32_t nextAt = 0;
+
+uint64_t updateClock(uint32_t rawMs) {
+    if (!clockReady) {
+        clockReady = true;
+        lastClockRawMs = rawMs;
+        extendedClockMs = rawMs;
+    } else {
+        extendedClockMs = extendUptime(extendedClockMs, lastClockRawMs, rawMs);
+        lastClockRawMs = rawMs;
+    }
+    return extendedClockMs;
+}
 
 bool matchesBaseline(const SentinelBaselineV1 &b, const char *ssid, const uint8_t *mac) {
     return b.version == kSentinelBaselineVersion &&
@@ -125,6 +146,10 @@ bool clearStore() {
     scopeChannel = 0;
     scoped = false;
     storeBlocked = storeDirty = false;
+    alertArmed = false;
+    lastAlertReason = SentinelReason::not_applicable;
+    lastAlertAtMs = 0;
+    suppressedCount = lastSuppressedUptimeMs = 0;
     return true;
 }
 
@@ -226,14 +251,43 @@ void recordSession(const char *endReason) {
         windows, adequateWindows, observations, errors, uint16_t(coveredMs),
         strcmp(endReason, "complete") == 0
     };
-    const SentinelReason reason = decideSession(sample, baseline.version != 0,
-                                                sameIdentity);
+    const SentinelReason reason = decideSessionEnd(sample, baseline.version != 0,
+                                                   sameIdentity,
+                                                   strcmp(endReason, "operator_stop") == 0);
     if (reason == SentinelReason::not_applicable) return;
+    const uint32_t rawNow = millis();
+    const uint64_t now = updateClock(rawNow);
+    const AlertDecision decision = decideAlert(reason, alertArmed,
+                                                lastAlertReason, lastAlertAtMs, now);
+    if (!retainEvent(decision)) {
+        if (suppressedCount != UINT32_MAX) ++suppressedCount;
+        lastSuppressedUptimeMs = rawNow;
+        Serial.printf("[SENTINEL] alert=suppressed reason=%s age_ms=%llu cooldown_ms=%lu suppressed=%lu windows=%u adequate_windows=%u scan_errors=%u coverage_ms=%u\n",
+                      reasonName(reason), static_cast<unsigned long long>(now - lastAlertAtMs),
+                      static_cast<unsigned long>(kSentinelAlertCooldownMs),
+                      static_cast<unsigned long>(suppressedCount), sample.windows,
+                      sample.adequateWindows, sample.errors, sample.coverageMs);
+        return;
+    }
+    if (decision == AlertDecision::raised) {
+        Serial.printf("[SENTINEL] alert=raised reason=%s cooldown_ms=%lu prior_suppressed=%lu\n",
+                      reasonName(reason), static_cast<unsigned long>(kSentinelAlertCooldownMs),
+                      static_cast<unsigned long>(suppressedCount));
+        alertArmed = true;
+        lastAlertReason = reason;
+        lastAlertAtMs = now;
+        suppressedCount = 0;
+    } else if (decision == AlertDecision::evidence) {
+        Serial.println("[SENTINEL] alert=none reason=known_ap_seen evidence=1");
+        alertArmed = false;  // A seen AP ends the previous alert condition.
+    } else {
+        Serial.printf("[SENTINEL] alert=none reason=%s operational=1\n", reasonName(reason));
+    }
     SentinelEventV1 &event = eventRing[eventNext];
     event.baseline = baseline;
     event.observation = sample;
     event.sessionStartedMs = startedAt;
-    event.eventUptimeMs = millis();
+    event.eventUptimeMs = rawNow;
     event.scopedChannel = scopeChannel;
     event.reason = reason;
     eventNext = uint8_t((eventNext + 1) % kSentinelEventCapacity);
@@ -286,6 +340,11 @@ void processCommand() {
                                       kSentinelEventCapacity);
         for (uint8_t i = 0; i < eventCount; ++i)
             printEvent(eventRing[(first + i) % kSentinelEventCapacity]);
+        Serial.printf("[SENTINEL] cooldown_armed=%u reason=%s suppressed=%lu last_suppressed_uptime_ms=%lu cooldown_ms=%lu epoch=boot\n",
+                      unsigned(alertArmed), reasonName(lastAlertReason),
+                      static_cast<unsigned long>(suppressedCount),
+                      static_cast<unsigned long>(lastSuppressedUptimeMs),
+                      static_cast<unsigned long>(kSentinelAlertCooldownMs));
         return;
     }
     if (strcmp(command, "START") == 0) {
@@ -373,6 +432,8 @@ void processCommand() {
 void spectreSetup() {
     // Wi-Fi is off at boot. The first START alone initiates radio setup.
     restoreStore();
+    updateClock(millis());
+    Serial.println("[SENTINEL] alert_cooldown=reset reason=boot; restored_events_are_history");
     Serial.println("[SPECTRE] idle radio=off; SCOPE BSSID CHANNEL SSID, then START");
 }
 
@@ -396,6 +457,9 @@ void spectreInput(char input) {
 }
 
 void spectrePoll(uint32_t now) {
+    // The argument was sampled before serial commands were processed; refresh
+    // here so STOP cannot move the extended clock backwards.
+    updateClock(millis());
     if (!running) {
         if (storeDirty && !storeBlocked && int32_t(now - storeDueAt) >= 0) saveStore();
         return;
