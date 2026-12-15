@@ -1,10 +1,12 @@
 #include "spectre.h"
 #ifdef BW_SPECTRE
+#include "sentinel_channel.h"
 #include <Arduino.h>
 #include <WiFi.h>
 #include <esp_wifi.h>
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 namespace {
@@ -14,6 +16,7 @@ bool discardCommand = false;
 char scopeSsid[33];
 uint8_t scopeBssid[6];
 uint8_t scopeChannel = 0;
+uint8_t baselineChannel = 0;
 bool scoped = false;
 bool running = false;
 bool scanning = false;
@@ -90,6 +93,23 @@ void processCommand() {
                       static_cast<unsigned long>(kSpectrePeriodMs));
         return;
     }
+    if (strncmp(command, "BASELINE ", 9) == 0) {
+        const char *value = command + 9;
+        const size_t length = strlen(value);
+        if (!scoped || running || length < 1 || length > 2 ||
+            strspn(value, "0123456789") != length) {
+            Serial.println("[SENTINEL] error=invalid_baseline_or_busy");
+            return;
+        }
+        const unsigned channel = unsigned(atoi(value));
+        if (channel < 1 || channel > 13) {
+            Serial.println("[SENTINEL] error=invalid_baseline_channel");
+            return;
+        }
+        baselineChannel = uint8_t(channel);
+        Serial.printf("[SENTINEL] baseline_channel=%u volatile=1\n", baselineChannel);
+        return;
+    }
     if (strncmp(command, "SCOPE ", 6) != 0 || running) {
         Serial.println("[SPECTRE] error=command (SCOPE BSSID CHANNEL SSID, START, STOP)");
         return;
@@ -123,6 +143,7 @@ void processCommand() {
     }
     memcpy(scopeSsid, ssid, length + 1);
     scopeChannel = uint8_t(channel);
+    baselineChannel = 0;  // A new scope cannot inherit another target's baseline.
     scoped = true;
     Serial.printf("[SPECTRE] scope_set channel=%u ssid_len=%u; type START for one bounded session\n",
                   scopeChannel, unsigned(length));
@@ -199,6 +220,17 @@ void spectrePoll(uint32_t now) {
                           static_cast<unsigned long>(now),
                           static_cast<unsigned long>(duration), static_cast<unsigned long>(coverage),
                           ESP.getFreeHeap(), ESP.getMinFreeHeap());
+            if (baselineChannel) {
+                const ChannelDecision decision = decideChannel(baselineChannel,
+                                                                 uint8_t(channel),
+                                                                 uint16_t(coverage), true);
+                const char *verdict = decision == ChannelDecision::changed ? "channel_changed" :
+                                      decision == ChannelDecision::unchanged ? "unchanged" :
+                                      "insufficient_evidence";
+                Serial.printf("[SENTINEL] verdict=%s baseline_channel=%u observed_channel=%ld coverage_ms=%lu observed_ms=%lu\n",
+                              verdict, baselineChannel, long(channel),
+                              static_cast<unsigned long>(coverage), static_cast<unsigned long>(now));
+            }
             break;
         }
         if (!matched) Serial.printf("[SPECTRE] window=%u target=not_seen scan_ms=%lu coverage_ms=%lu\n",

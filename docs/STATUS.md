@@ -1,5 +1,42 @@
 # Verification status
 
+## Phone hotspot scoped on/off/on and SENTINEL software increment — 2026-12-15/16 (IST)
+
+The owner selected the phone's 2.4 GHz hotspot mode and briefly connected the
+laptop to identify its broadcast SSID, exact BSSID and channel. The already
+uploaded SPECTRE firmware ran three separate, explicitly scoped, three-window
+passive sessions through the CP210x port; no firmware was reflashed. With the
+hotspot on, all 3/3 windows observed the exact target, with zero errors and
+`radio_off=1`. After the owner turned the hotspot off, 3/3 windows reported
+`target=not_seen`, zero observations, zero errors and `radio_off=1`. The phone
+hotspot's BSSID changed when turned back on, while its SSID and 2.4 GHz channel
+remained the same. After the laptop confirmed the new BSSID, a session scoped
+to that new identity observed it in all 3/3 windows, again with zero errors
+and `radio_off=1`. Each session reported 360 ms total coverage proxy. All
+three captures had zero damaged lines. The owner then reconnected the laptop
+to the home router and turned off the hotspot.
+
+This demonstrates bounded present/not-seen observations and reappearance of
+the owner's phone hotspot. It does not establish continuous absence, a
+missing-device alert, same-BSSID recovery, or detection of a router channel
+change. The firmware implements no missing-device event. The router's manual
+channel controls and credentials are unavailable; its physical channel-change
+gate remains **pending**. The hotspot SSID/BSSIDs, exact channel and raw serial
+records remain only in ignored local `.cache/verification/` evidence.
+
+The next-roadmap SENTINEL increment adds an optional volatile baseline-channel
+comparison for exact-target observations. A new `SCOPE` clears the baseline;
+`BASELINE` is accepted only after a scope is set and while idle. The rule emits
+changed/unchanged/insufficient-evidence results with observed coverage, but
+does not scan other channels automatically, persist a baseline, or infer
+absence. Six compile-time assertions using **synthetic** channel observations
+passed with the D:-local classic ESP32 C++11 compiler: unchanged, changed,
+wrong target, zero coverage, missing baseline and invalid channel. The
+`spectre_smoke` firmware compiled with the pinned toolchain at 44,088 bytes
+static RAM and 788,137 bytes application flash. This new SENTINEL code is
+**compiled only**: it was not uploaded or hardware tested. It is not a Phase 2
+channel-change hardware pass or a completed Phase 3 baseline.
+
 ## SPECTRE operator STOP — 2026-12-15 (IST)
 
 Before testing, the laptop's current 2.4 GHz connection still matched the
