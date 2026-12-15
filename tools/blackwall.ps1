@@ -1,7 +1,7 @@
 param(
     [ValidateSet('Setup', 'Build', 'Ports', 'Probe', 'Upload', 'Monitor', 'Capture')]
     [string]$Action = 'Build',
-    [ValidateSet('serial_smoke', 'i2c_smoke', 'oled_smoke')]
+    [ValidateSet('serial_smoke', 'i2c_smoke', 'oled_smoke', 'spectre_smoke')]
     [string]$Environment = 'serial_smoke',
     [ValidatePattern('^COM[1-9][0-9]*$')][string]$Port,
     [string]$Python,

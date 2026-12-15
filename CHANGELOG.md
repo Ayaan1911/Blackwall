@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added a compile-gated `spectre_smoke` checkpoint: explicit serial scope and
+  start/stop commands, three BSSID/channel-filtered passive Wi-Fi windows,
+  bounded target observations, serial resource/coverage details and OLED
+  summary. Router scope and physical radio testing remain pending.
 - Uploaded `i2c_smoke` on the power-off verified 3.3 V OLED wiring; 0x3c
   acknowledged and 0x3d did not. Rebuilt/uploaded the provisional pinned
   SSD1306 128x64 test at 0x3c; serial reported commands sent and 20 clean

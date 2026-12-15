@@ -1,5 +1,39 @@
 # Verification status
 
+## CORE/SPECTRE compile checkpoint — 2026-12-15 (IST)
+
+Fetched and fast-forwarded clean local `main` from `417e312` to the owner's
+expanded-plan commit `7b22c88` before editing. No local changes were overwritten.
+The installed Arduino ESP32 2.0.17 `WiFiScan.h` declares
+`scanNetworks(..., passive = false, ...)`; its local implementation selects
+`WIFI_SCAN_TYPE_PASSIVE` when the third argument is true. The new
+`spectre_smoke` calls it with `async=true`, `show_hidden=false`,
+`passive=true`, 120 ms maximum dwell, one configured channel and one exact
+BSSID filter. It does not call `WiFi.begin` or associate.
+
+Boot leaves the radio off. A serial `SCOPE BSSID CHANNEL SSID` command validates
+the target's unicast BSSID, channel 1–13 and 1–32 byte broadcast SSID; `START`
+is separate and required for each session. `STOP` ends early. The one-session
+cap is three windows, 120 ms dwell per window, 2,000 ms between window starts,
+1,000 ms timeout per window and at most one retained target observation per
+window. The coverage value is a capped per-channel dwell estimate for completed
+windows, not continuous RF visibility or proof of AP absence. The code emits
+channel, RSSI, advertised auth value, device observation time, scan/coverage
+duration, errors and free/minimum heap over serial, plus a
+compact OLED summary. It deletes scan results and requests `WIFI_OFF` at exit.
+The OLED and heartbeat code paths remain the existing implementation.
+
+Compilation: `spectre_smoke` built locally with the D:-local pinned toolchain;
+static RAM 44,080 bytes and application flash 787,537 bytes. Firmware SHA-256:
+`bb6ff2881d0d7149919055d0eb5aa771c20b39f3412d5746eae8ad620d24286f`.
+Existing pinned OLED libraries were reused locally with file hash verification.
+The existing serial, I2C and OLED smoke environments also rebuilt successfully
+after integration. Build logs are ignored under `.cache/verification/`.
+Radio behavior, runtime heap, scan coverage, clean stop and OLED summary are
+**not hardware tested**. The owner will provide router scope later; no radio
+upload or scan has been performed. Existing USB serial and OLED bench evidence
+below is preserved without repetition.
+
 ## OLED absent-display recovery — 2026-12-15 (IST)
 
 After the owner confirmed readable BLACKWALL/uptime/heap pixels, USB was

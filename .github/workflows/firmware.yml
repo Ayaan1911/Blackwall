@@ -25,4 +25,4 @@ jobs:
       - name: Test serial capture analysis and cleanup (synthetic; no hardware)
         run: python -m unittest discover -s tools -p test_serial_capture.py -v
       - name: Compile all smoke environments
-        run: pio run -e serial_smoke -e i2c_smoke -e oled_smoke
+        run: pio run -e serial_smoke -e i2c_smoke -e oled_smoke -e spectre_smoke

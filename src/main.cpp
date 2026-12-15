@@ -14,6 +14,9 @@
 #include "display_smoke.h"
 static bool displayReady = false;
 #endif
+#ifdef BW_SPECTRE
+#include "spectre.h"
+#endif
 
 static uint32_t lastHeartbeat = 0;
 
@@ -25,6 +28,9 @@ void setup() {
                   ESP.getChipModel(), ESP.getChipRevision(), ESP.getChipCores(),
                   ESP.getFlashChipSize(), int(esp_reset_reason()));
     Serial.println("[CORE] Radios not started; servo/RFID/buzzer not initialized");
+#ifdef BW_SPECTRE
+    spectreSetup();
+#endif
 #ifdef BW_I2C
     Wire.begin(21, 22, 100000);
     Wire.setTimeOut(25);
@@ -43,6 +49,10 @@ void setup() {
 
 void loop() {
     const uint32_t now = millis();
+#ifdef BW_SPECTRE
+    while (Serial.available()) spectreInput(char(Serial.read()));
+    spectrePoll(now);
+#endif
     if (elapsed(now, lastHeartbeat, 1000)) {
         lastHeartbeat = now;
         Serial.printf("[CORE] uptime_ms=%lu free_heap=%u min_heap=%u\n",

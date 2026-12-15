@@ -7,6 +7,9 @@
 #include <Wire.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
+#ifdef BW_SPECTRE
+#include "spectre.h"
+#endif
 
 // shortcut: 128x64 at 0x3c is provisional; change after module verification.
 constexpr uint8_t kAddress = 0x3c;
@@ -32,6 +35,17 @@ bool beginDisplay() {
 
 void renderDisplay(uint32_t seconds, uint32_t freeHeap) {
     display.clearDisplay();
+#ifdef BW_SPECTRE
+    char summary[64];
+    spectreSummary(summary, sizeof(summary));
+    display.setCursor(0, 2);
+    display.println("BLACKWALL");
+    display.setCursor(0, 16);
+    display.println(summary);
+    display.setCursor(0, 52);
+    display.print("Up ");
+    display.print(seconds);
+#else
     display.setCursor(0, 4);
     display.println("BLACKWALL");
     display.setCursor(0, 24);
@@ -41,6 +55,7 @@ void renderDisplay(uint32_t seconds, uint32_t freeHeap) {
     display.setCursor(0, 44);
     display.print("Heap: ");
     display.println(freeHeap);
+#endif
     display.display();
 }
 #endif
