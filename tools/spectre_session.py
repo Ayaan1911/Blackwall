@@ -71,6 +71,15 @@ def run(args):
                         phase = "scope"
                         deadline = now + 5
                     elif phase == "scope" and value.startswith("[SPECTRE] scope_set "):
+                        if args.baseline_channel is not None:
+                            port.write(f"BASELINE {args.baseline_channel}\n".encode("ascii"))
+                            phase = "baseline"
+                        else:
+                            port.write(b"START\n")
+                            phase = "session"
+                        port.flush()
+                        deadline = now + (5 if phase == "baseline" else 15)
+                    elif phase == "baseline" and value.startswith("[SENTINEL] baseline_set "):
                         port.write(b"START\n")
                         port.flush()
                         phase = "session"
@@ -83,6 +92,9 @@ def run(args):
                         phase = "stopping"
                         deadline = now + 5
                     elif phase in ("session", "stopping") and value.startswith("[SPECTRE] end="):
+                        if args.baseline_channel is not None:
+                            port.write(b"EVENTS\n")
+                            port.flush()
                         phase = "complete"
                         deadline = now + 1.2
             if phase != "complete":
@@ -93,11 +105,15 @@ def run(args):
         error = f"{type(exc).__name__}: {exc}"
     finally:
         port.close()
+    ready_index = next((i for i, event in enumerate(events)
+                        if event["text"] == "[CORE] READY"), None)
     summary = {"started_utc": started_utc, "port": args.port, "baud": 115200,
                "phase": phase, "error": error, "port_closed": not port.is_open,
                "host_elapsed_s": round(time.monotonic() - started, 3),
                "stop_sent_at_host_s": stop_sent_at_host_s,
                "line_count": len(events),
+               "pre_ready_lines": ready_index,
+               "from_ready_lines": None if ready_index is None else len(events) - ready_index,
                "damaged_lines": sum("\ufffd" in e["text"] for e in events)}
     (output / "capture_summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2))
@@ -110,6 +126,7 @@ def main():
     parser.add_argument("--port", required=True, type=str.upper)
     parser.add_argument("--bssid", required=True, type=str.lower)
     parser.add_argument("--channel", required=True, type=int)
+    parser.add_argument("--baseline-channel", type=int)
     parser.add_argument("--ssid", required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--stop-after-first-window", action="store_true")
@@ -120,6 +137,8 @@ def main():
         parser.error("Use a colon-separated BSSID")
     if args.channel not in range(1, 14) or not 1 <= len(args.ssid.encode("utf-8")) <= 32:
         parser.error("Channel or SSID is outside firmware limits")
+    if args.baseline_channel is not None and args.baseline_channel not in range(1, 14):
+        parser.error("Baseline channel is outside firmware limits")
     return run(args)
 
 

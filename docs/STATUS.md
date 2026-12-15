@@ -1,5 +1,56 @@
 # Verification status
 
+## SENTINEL known AP event increment — 2026-12-16 (IST)
+
+A volatile version 1 baseline now snapshots one scoped AP's broadcast SSID,
+BSSID and expected channel. A same-identity channel rescope retains it; a new
+SSID or BSSID clears it and the event ring. Each bounded three-window session
+records a decision in a four-slot overwrite ring, available through `EVENTS`.
+Each event contains the baseline snapshot, scan channel, windows completed,
+adequate windows, seen count, scan errors, coverage proxy, session start uptime,
+event uptime and a rule reason. `known_ap_not_seen` requires three completed
+windows, no scan errors, at least 100 ms coverage proxy per window and no
+exact-target observation. Scan errors, poor coverage and interrupted sessions
+have separate reasons. A miss describes sampled visibility, not an attack or
+proof of continuous absence. The baseline and events are not persisted across
+reboot; cooldown, NVS validation and NEXUS remain future work.
+
+The existing six synthetic channel-rule assertions and nine new **synthetic**
+session assertions passed with the D:-local classic ESP32 C++11 compiler. The
+new cases cover normal presence, adequate not-seen windows, scan error, poor
+coverage, operator STOP, changed BSSID, missing baseline and the event memory
+bound. `spectre_smoke` compiled with the pinned toolchain at 44,384 bytes
+static RAM and 789,465 bytes application flash. No new dependency was added.
+
+The first upload stopped when the chip ceased responding shortly after
+application flashing began; that log is preserved privately and the cause is
+unknown. After the owner reseated USB with only the OLED attached, the recovery
+upload completed with verified flash hashes. The owner enabled their phone's
+2.4 GHz hotspot and briefly connected the laptop to identify its current exact
+scope. One bounded on-session observed the target in 3/3 windows, reported
+zero errors, 360 ms coverage proxy and `radio_off=1`, then emitted a version 1
+`known_ap_seen` event with 3/3 adequate windows. `EVENTS` returned the same
+record from a 1/4 occupied ring. End free heap was 288,204 bytes; minimum heap
+was 253,092 bytes. The raw capture and identifiers remain ignored on D:.
+After the owner confirmed the hotspot was off and the laptop was back on the
+home router, one bounded off-session reported `target=not_seen` in all 3/3
+windows. It reported zero scan errors, 3/3 adequate windows, 360 ms coverage
+proxy and `radio_off=1`, then emitted a version 1 `known_ap_not_seen` event.
+`EVENTS` returned the same record from a 1/4 occupied ring. End free heap was
+288,204 bytes; minimum heap was 253,092 bytes. This is a sampled known-AP
+not-seen event, not proof of continuous absence or an attack. A physical router
+channel-change pass remains pending.
+
+The off capture also contained 1,073 pre-READY startup lines, including 1,004
+repeats of a truncated fragment matching the earlier heap heartbeat. From
+READY onward, 17 serial lines contained one complete session and event with no
+replacement-character corruption or observed reset. The origin of the startup
+repetition is unresolved. The repeated fragment alone accounts for over 25 KB
+of data host-stamped within about 47 ms, faster than fresh transmission at
+115200 baud, which points to buffered or duplicated serial-path data rather
+than a measured runtime reboot. The raw capture is retained privately and was
+not edited or discarded.
+
 ## Phone hotspot scoped on/off/on and SENTINEL software increment — 2026-12-15/16 (IST)
 
 The owner selected the phone's 2.4 GHz hotspot mode and briefly connected the

@@ -1,6 +1,7 @@
 #include "spectre.h"
 #ifdef BW_SPECTRE
 #include "sentinel_channel.h"
+#include "sentinel_session.h"
 #include <Arduino.h>
 #include <WiFi.h>
 #include <esp_wifi.h>
@@ -16,13 +17,17 @@ bool discardCommand = false;
 char scopeSsid[33];
 uint8_t scopeBssid[6];
 uint8_t scopeChannel = 0;
-uint8_t baselineChannel = 0;
+SentinelBaselineV1 baseline = {};
+SentinelEventV1 eventRing[kSentinelEventCapacity] = {};
+uint8_t eventNext = 0;
+uint8_t eventCount = 0;
 bool scoped = false;
 bool running = false;
 bool scanning = false;
 uint8_t windows = 0;
 uint8_t observations = 0;
 uint8_t errors = 0;
+uint8_t adequateWindows = 0;
 uint32_t coveredMs = 0;
 uint32_t startedAt = 0;
 uint32_t scanStartedAt = 0;
@@ -55,6 +60,53 @@ const char *authName(uint8_t mode) {
     }
 }
 
+const char *reasonName(SentinelReason reason) {
+    switch (reason) {
+        case SentinelReason::known_ap_seen: return "known_ap_seen";
+        case SentinelReason::known_ap_not_seen: return "known_ap_not_seen";
+        case SentinelReason::scan_failed: return "scan_failed";
+        case SentinelReason::coverage_insufficient: return "coverage_insufficient";
+        case SentinelReason::session_incomplete: return "session_incomplete";
+        default: return "not_applicable";
+    }
+}
+
+void printEvent(const SentinelEventV1 &event) {
+    const uint8_t *mac = event.baseline.bssid;
+    const SentinelSessionSummary &sample = event.observation;
+    Serial.printf("[SENTINEL] event reason=%s baseline_version=%u baseline_ssid=%s baseline_bssid=%02X:%02X:%02X:%02X:%02X:%02X baseline_channel=%u scan_channel=%u windows=%u/%u adequate_windows=%u seen=%u scan_errors=%u coverage_ms=%u session_started_ms=%lu event_uptime_ms=%lu\n",
+                  reasonName(event.reason), event.baseline.version, event.baseline.ssid,
+                  mac[0], mac[1], mac[2], mac[3], mac[4], mac[5],
+                  event.baseline.channel, event.scopedChannel,
+                  sample.windows, kSpectreWindows, sample.adequateWindows,
+                  sample.observations, sample.errors, sample.coverageMs,
+                  static_cast<unsigned long>(event.sessionStartedMs),
+                  static_cast<unsigned long>(event.eventUptimeMs));
+}
+
+void recordSession(const char *endReason) {
+    const bool sameIdentity = baseline.version == kSentinelBaselineVersion &&
+                              strcmp(baseline.ssid, scopeSsid) == 0 &&
+                              sameBssid(baseline.bssid, scopeBssid);
+    const SentinelSessionSummary sample = {
+        windows, adequateWindows, observations, errors, uint16_t(coveredMs),
+        strcmp(endReason, "complete") == 0
+    };
+    const SentinelReason reason = decideSession(sample, baseline.version != 0,
+                                                sameIdentity);
+    if (reason == SentinelReason::not_applicable) return;
+    SentinelEventV1 &event = eventRing[eventNext];
+    event.baseline = baseline;
+    event.observation = sample;
+    event.sessionStartedMs = startedAt;
+    event.eventUptimeMs = millis();
+    event.scopedChannel = scopeChannel;
+    event.reason = reason;
+    eventNext = uint8_t((eventNext + 1) % kSentinelEventCapacity);
+    if (eventCount < kSentinelEventCapacity) ++eventCount;
+    printEvent(event);
+}
+
 void radioOff() {
     if (scanning) esp_wifi_scan_stop();
     WiFi.scanDelete();
@@ -73,6 +125,7 @@ void finish(const char *reason) {
                   static_cast<unsigned long>(millis() - startedAt),
                   static_cast<unsigned long>(coveredMs),
                   ESP.getFreeHeap(), ESP.getMinFreeHeap());
+    recordSession(reason);
 }
 
 void processCommand() {
@@ -81,9 +134,20 @@ void processCommand() {
         else Serial.println("[SPECTRE] idle");
         return;
     }
+    if (strcmp(command, "EVENTS") == 0) {
+        if (running) { Serial.println("[SENTINEL] error=busy"); return; }
+        Serial.printf("[SENTINEL] stored_events=%u/%u\n", eventCount,
+                      kSentinelEventCapacity);
+        const uint8_t first = uint8_t((eventNext + kSentinelEventCapacity - eventCount) %
+                                      kSentinelEventCapacity);
+        for (uint8_t i = 0; i < eventCount; ++i)
+            printEvent(eventRing[(first + i) % kSentinelEventCapacity]);
+        return;
+    }
     if (strcmp(command, "START") == 0) {
         if (!scoped || running) { Serial.println("[SPECTRE] error=scope_required_or_busy"); return; }
         windows = observations = errors = 0;
+        adequateWindows = 0;
         coveredMs = 0;
         startedAt = millis();
         nextAt = startedAt;
@@ -106,8 +170,14 @@ void processCommand() {
             Serial.println("[SENTINEL] error=invalid_baseline_channel");
             return;
         }
-        baselineChannel = uint8_t(channel);
-        Serial.printf("[SENTINEL] baseline_channel=%u volatile=1\n", baselineChannel);
+        baseline.version = kSentinelBaselineVersion;
+        baseline.channel = uint8_t(channel);
+        memcpy(baseline.bssid, scopeBssid, sizeof(baseline.bssid));
+        memcpy(baseline.ssid, scopeSsid, sizeof(baseline.ssid));
+        memset(eventRing, 0, sizeof(eventRing));
+        eventNext = eventCount = 0;
+        Serial.printf("[SENTINEL] baseline_set version=%u channel=%u volatile=1 event_capacity=%u\n",
+                      baseline.version, baseline.channel, kSentinelEventCapacity);
         return;
     }
     if (strncmp(command, "SCOPE ", 6) != 0 || running) {
@@ -141,9 +211,17 @@ void processCommand() {
         Serial.println("[SPECTRE] error=invalid_ssid_length");
         return;
     }
+    if (baseline.version != 0 &&
+        (strcmp(baseline.ssid, ssid) != 0 ||
+         !sameBssid(baseline.bssid, scopeBssid))) {
+        memset(&baseline, 0, sizeof(baseline));
+        memset(eventRing, 0, sizeof(eventRing));
+        eventNext = eventCount = 0;
+        Serial.println("[SENTINEL] baseline_cleared reason=new_identity");
+    }
+    memset(scopeSsid, 0, sizeof(scopeSsid));
     memcpy(scopeSsid, ssid, length + 1);
     scopeChannel = uint8_t(channel);
-    baselineChannel = 0;  // A new scope cannot inherit another target's baseline.
     scoped = true;
     Serial.printf("[SPECTRE] scope_set channel=%u ssid_len=%u; type START for one bounded session\n",
                   scopeChannel, unsigned(length));
@@ -202,6 +280,7 @@ void spectrePoll(uint32_t now) {
         // An upper-bound proxy for time tuned to the scoped channel, not RF airtime.
         const uint32_t coverage = duration < kSpectreDwellMs ? duration : kSpectreDwellMs;
         coveredMs += coverage;
+        if (coverage >= kSentinelMinCoveragePerWindowMs) ++adequateWindows;
         bool matched = false;
         // Results are bounded by the BSSID/channel filter; retain at most one per window.
         for (int16_t i = 0; i < found && i < 255; ++i) {
@@ -220,15 +299,15 @@ void spectrePoll(uint32_t now) {
                           static_cast<unsigned long>(now),
                           static_cast<unsigned long>(duration), static_cast<unsigned long>(coverage),
                           ESP.getFreeHeap(), ESP.getMinFreeHeap());
-            if (baselineChannel) {
-                const ChannelDecision decision = decideChannel(baselineChannel,
+            if (baseline.version == kSentinelBaselineVersion) {
+                const ChannelDecision decision = decideChannel(baseline.channel,
                                                                  uint8_t(channel),
                                                                  uint16_t(coverage), true);
                 const char *verdict = decision == ChannelDecision::changed ? "channel_changed" :
                                       decision == ChannelDecision::unchanged ? "unchanged" :
                                       "insufficient_evidence";
                 Serial.printf("[SENTINEL] verdict=%s baseline_channel=%u observed_channel=%ld coverage_ms=%lu observed_ms=%lu\n",
-                              verdict, baselineChannel, long(channel),
+                              verdict, baseline.channel, long(channel),
                               static_cast<unsigned long>(coverage), static_cast<unsigned long>(now));
             }
             break;
