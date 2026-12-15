@@ -2,7 +2,10 @@
 #ifdef BW_SPECTRE
 #include "sentinel_channel.h"
 #include "sentinel_session.h"
+#include "sentinel_store.h"
 #include <Arduino.h>
+#include <Preferences.h>
+#include <nvs.h>
 #include <WiFi.h>
 #include <esp_wifi.h>
 #include <ctype.h>
@@ -21,6 +24,9 @@ SentinelBaselineV1 baseline = {};
 SentinelEventV1 eventRing[kSentinelEventCapacity] = {};
 uint8_t eventNext = 0;
 uint8_t eventCount = 0;
+bool storeBlocked = false;
+bool storeDirty = false;
+uint32_t storeDueAt = 0;
 bool scoped = false;
 bool running = false;
 bool scanning = false;
@@ -32,6 +38,136 @@ uint32_t coveredMs = 0;
 uint32_t startedAt = 0;
 uint32_t scanStartedAt = 0;
 uint32_t nextAt = 0;
+
+bool matchesBaseline(const SentinelBaselineV1 &b, const char *ssid, const uint8_t *mac) {
+    return b.version == kSentinelBaselineVersion &&
+           strcmp(b.ssid, ssid) == 0 && sameBssid(b.bssid, mac);
+}
+
+void queueStore() {
+    storeDirty = true;
+    storeDueAt = millis() + 750;
+}
+
+void saveStore() {
+    if (!storeDirty || storeBlocked || running) return;
+    StoredStateV1 state;
+    encodeStore(state, baseline, eventRing, eventNext, eventCount);
+    Preferences prefs;
+    const bool opened = prefs.begin("bw-sentinel", false);
+    const bool saved = opened && prefs.putBytes("state", &state, sizeof(state)) == sizeof(state);
+    if (opened) prefs.end();
+    if (saved) storeDirty = false;
+    Serial.printf("[SENTINEL] persistence_save=%s events=%u\n", saved ? "ok" : "failed", eventCount);
+    if (!saved) storeBlocked = true;
+}
+
+void restoreStore() {
+    nvs_handle_t handle;
+    esp_err_t status = nvs_open("bw-sentinel", NVS_READONLY, &handle);
+    if (status == ESP_ERR_NVS_NOT_FOUND) {
+        Serial.println("[SENTINEL] persistence_restore=absent");
+        return;
+    }
+    if (status != ESP_OK) {
+        Serial.println("[SENTINEL] persistence_restore=error_open");
+        storeBlocked = true;
+        return;
+    }
+    size_t bytes = 0;
+    status = nvs_get_blob(handle, "state", nullptr, &bytes);
+    if (status == ESP_ERR_NVS_NOT_FOUND) {
+        nvs_close(handle);
+        Serial.println("[SENTINEL] persistence_restore=absent");
+        return;
+    }
+    if (status != ESP_OK) {
+        nvs_close(handle);
+        storeBlocked = true;
+        Serial.println("[SENTINEL] persistence_restore=error_read");
+        return;
+    }
+    if (bytes != sizeof(StoredStateV1)) {
+        nvs_close(handle);
+        storeBlocked = true;
+        Serial.println("[SENTINEL] persistence_restore=unsupported_size");
+        return;
+    }
+    StoredStateV1 state = {};
+    status = nvs_get_blob(handle, "state", &state, &bytes);
+    nvs_close(handle);
+    if (status != ESP_OK || bytes != sizeof(state)) {
+        storeBlocked = true;
+        Serial.println("[SENTINEL] persistence_restore=error_read");
+        return;
+    }
+    const StoreValidation result = validateStore(state);
+    if (result != StoreValidation::ok) {
+        storeBlocked = true;
+        Serial.printf("[SENTINEL] persistence_restore=%s\n",
+                      result == StoreValidation::unsupported_version ? "unsupported_version" : "corrupt");
+        return;
+    }
+    decodeStore(state, baseline, eventRing, eventNext, eventCount);
+    Serial.printf("[SENTINEL] persistence_restore=ok baseline=%u events=%u\n",
+                  baseline.version != 0, eventCount);
+}
+
+bool clearStore() {
+    Preferences prefs;
+    if (!prefs.begin("bw-sentinel", false)) return false;
+    const bool cleared = !prefs.isKey("state") || prefs.remove("state");
+    prefs.end();
+    if (!cleared) return false;
+    memset(&baseline, 0, sizeof(baseline));
+    memset(eventRing, 0, sizeof(eventRing));
+    eventNext = eventCount = 0;
+    scopeChannel = 0;
+    scoped = false;
+    storeBlocked = storeDirty = false;
+    return true;
+}
+
+bool storeSelfTest() {
+    SentinelBaselineV1 b = {};
+    b.version = kSentinelBaselineVersion; b.channel = 6;
+    b.bssid[0] = 2; b.bssid[5] = 1;
+    memcpy(b.ssid, "synthetic-ap", 13);
+    SentinelEventV1 ring[kSentinelEventCapacity] = {};
+    uint8_t next = 0, count = 0;
+    for (uint32_t n = 1; n <= 5; ++n) {
+        ring[next].baseline = b;
+        ring[next].observation = {3, 3, 1, 0, 360, true};
+        ring[next].sessionStartedMs = n * 1000;
+        ring[next].eventUptimeMs = n * 1000 + 400;
+        ring[next].scopedChannel = 6;
+        ring[next].reason = SentinelReason::known_ap_seen;
+        next = uint8_t((next + 1) % kSentinelEventCapacity);
+        if (count < kSentinelEventCapacity) ++count;
+    }
+    StoredStateV1 record;
+    encodeStore(record, b, ring, next, count);
+    if (validateStore(record) != StoreValidation::ok) return false;
+    SentinelBaselineV1 restored = {};
+    SentinelEventV1 restoredRing[kSentinelEventCapacity] = {};
+    uint8_t restoredNext = 0, restoredCount = 0;
+    decodeStore(record, restored, restoredRing, restoredNext, restoredCount);
+    if (restoredCount != 4 || restoredNext != 1 ||
+        strcmp(restored.ssid, b.ssid) || !sameBssid(restored.bssid, b.bssid)) return false;
+    for (uint8_t i = 0; i < 4; ++i)
+        if (restoredRing[(restoredNext + i) % 4].sessionStartedMs != uint32_t(i + 2) * 1000)
+            return false;
+    uint8_t otherMac[6] = {2, 0, 0, 0, 0, 2};
+    if (!matchesBaseline(b, b.ssid, b.bssid) ||
+        matchesBaseline(b, b.ssid, otherMac) ||
+        matchesBaseline(b, "other-ap", b.bssid)) return false;
+    record.events[0].coverageMs ^= 1;
+    if (validateStore(record) != StoreValidation::corrupt) return false;
+    record.events[0].coverageMs ^= 1;
+    record.version = 2;
+    if (validateStore(record) != StoreValidation::unsupported_version) return false;
+    return true;
+}
 
 bool parseMac(const char *text, uint8_t *out) {
     for (int i = 0; i < 6; ++i) {
@@ -85,9 +221,7 @@ void printEvent(const SentinelEventV1 &event) {
 }
 
 void recordSession(const char *endReason) {
-    const bool sameIdentity = baseline.version == kSentinelBaselineVersion &&
-                              strcmp(baseline.ssid, scopeSsid) == 0 &&
-                              sameBssid(baseline.bssid, scopeBssid);
+    const bool sameIdentity = matchesBaseline(baseline, scopeSsid, scopeBssid);
     const SentinelSessionSummary sample = {
         windows, adequateWindows, observations, errors, uint16_t(coveredMs),
         strcmp(endReason, "complete") == 0
@@ -105,6 +239,7 @@ void recordSession(const char *endReason) {
     eventNext = uint8_t((eventNext + 1) % kSentinelEventCapacity);
     if (eventCount < kSentinelEventCapacity) ++eventCount;
     printEvent(event);
+    queueStore();
 }
 
 void radioOff() {
@@ -129,6 +264,15 @@ void finish(const char *reason) {
 }
 
 void processCommand() {
+    if (strcmp(command, "PERSIST TEST") == 0) {
+        Serial.printf("[SENTINEL] persistence_selftest=%s\n", storeSelfTest() ? "pass" : "fail");
+        return;
+    }
+    if (strcmp(command, "CLEAR STORED") == 0) {
+        if (running) { Serial.println("[SENTINEL] error=busy"); return; }
+        Serial.printf("[SENTINEL] persistence_clear=%s\n", clearStore() ? "ok" : "failed");
+        return;
+    }
     if (strcmp(command, "STOP") == 0) {
         if (running) finish("operator_stop");
         else Serial.println("[SPECTRE] idle");
@@ -170,13 +314,16 @@ void processCommand() {
             Serial.println("[SENTINEL] error=invalid_baseline_channel");
             return;
         }
+        if (storeBlocked) { Serial.println("[SENTINEL] error=storage_blocked_clear_required"); return; }
+        if (baseline.version != 0) { Serial.println("[SENTINEL] error=baseline_exists_clear_required"); return; }
         baseline.version = kSentinelBaselineVersion;
         baseline.channel = uint8_t(channel);
         memcpy(baseline.bssid, scopeBssid, sizeof(baseline.bssid));
         memcpy(baseline.ssid, scopeSsid, sizeof(baseline.ssid));
         memset(eventRing, 0, sizeof(eventRing));
         eventNext = eventCount = 0;
-        Serial.printf("[SENTINEL] baseline_set version=%u channel=%u volatile=1 event_capacity=%u\n",
+        queueStore();
+        Serial.printf("[SENTINEL] baseline_set version=%u channel=%u persistence=pending event_capacity=%u\n",
                       baseline.version, baseline.channel, kSentinelEventCapacity);
         return;
     }
@@ -186,9 +333,9 @@ void processCommand() {
     }
     const char *mac = command + 6;
     const size_t remaining = strlen(mac);
-    if (remaining < 21 || mac[17] != ' ' || !parseMac(mac, scopeBssid) ||
-        (scopeBssid[0] & 1)) {
-        scoped = false;
+    uint8_t candidateBssid[6] = {};
+    if (remaining < 21 || mac[17] != ' ' || !parseMac(mac, candidateBssid) ||
+        (candidateBssid[0] & 1)) {
         Serial.println("[SPECTRE] error=invalid_scope");
         return;
     }
@@ -200,25 +347,20 @@ void processCommand() {
         ++digits;
     }
     if (!digits || channelText[digits] != ' ' || channel < 1 || channel > 13) {
-        scoped = false;
         Serial.println("[SPECTRE] error=invalid_channel");
         return;
     }
     const char *ssid = channelText + digits + 1;
     const size_t length = strlen(ssid);
     if (length < 1 || length > 32) {
-        scoped = false;
         Serial.println("[SPECTRE] error=invalid_ssid_length");
         return;
     }
-    if (baseline.version != 0 &&
-        (strcmp(baseline.ssid, ssid) != 0 ||
-         !sameBssid(baseline.bssid, scopeBssid))) {
-        memset(&baseline, 0, sizeof(baseline));
-        memset(eventRing, 0, sizeof(eventRing));
-        eventNext = eventCount = 0;
-        Serial.println("[SENTINEL] baseline_cleared reason=new_identity");
+    if (baseline.version != 0 && !matchesBaseline(baseline, ssid, candidateBssid)) {
+        Serial.println("[SENTINEL] error=baseline_identity_locked_clear_required");
+        return;
     }
+    memcpy(scopeBssid, candidateBssid, sizeof(scopeBssid));
     memset(scopeSsid, 0, sizeof(scopeSsid));
     memcpy(scopeSsid, ssid, length + 1);
     scopeChannel = uint8_t(channel);
@@ -230,6 +372,7 @@ void processCommand() {
 
 void spectreSetup() {
     // Wi-Fi is off at boot. The first START alone initiates radio setup.
+    restoreStore();
     Serial.println("[SPECTRE] idle radio=off; SCOPE BSSID CHANNEL SSID, then START");
 }
 
@@ -253,7 +396,10 @@ void spectreInput(char input) {
 }
 
 void spectrePoll(uint32_t now) {
-    if (!running) return;
+    if (!running) {
+        if (storeDirty && !storeBlocked && int32_t(now - storeDueAt) >= 0) saveStore();
+        return;
+    }
     if (!scanning && int32_t(now - nextAt) >= 0) {
         if (windows >= kSpectreWindows) { finish("complete"); return; }
         WiFi.persistent(false);

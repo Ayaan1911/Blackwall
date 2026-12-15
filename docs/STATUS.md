@@ -1,5 +1,43 @@
 # Verification status
 
+## SENTINEL NVS checkpoint — 2026-12-16 (IST)
+
+Firmware now uses a bounded, versioned, checksummed NVS blob for one baseline
+and four events. Restore validates size, version, checksum, baseline identity,
+ring bounds and event fields before exposing data. Absent, corrupt or
+unsupported data reports a concise reason and starts with an empty baseline;
+unreadable stored data blocks automatic overwrite. A different SSID/BSSID in
+`SCOPE` is rejected while a baseline exists. Explicit `CLEAR STORED` removes
+the NVS record and clears baseline, scope and ring. Saves are queued by a
+baseline creation or recorded session and performed only when idle after at
+least 750 ms; callers must observe `persistence_save=ok` before power removal.
+See [SENTINEL](SENTINEL.md) for commands and limits.
+
+Software verification: all four PlatformIO environments compiled using the
+existing D:-local pinned toolchain. `spectre_smoke` used 44,440 bytes static RAM
+and 795,481 bytes application flash. The board's `PERSIST TEST` passed synthetic
+encode/decode, corrupt checksum, unsupported version, four-slot overwrite
+order/capacity and changed-identity checks; it does not write NVS. The initial
+boot reported `persistence_restore=absent` and reached READY.
+
+Hardware persistence verification: one newly uploaded build used an owned
+2.4 GHz phone hotspot identified privately from the laptop. One bounded
+three-window passive session recorded 3/3 exact-target observations, zero
+errors, 360 ms coverage proxy, 4,149 ms session elapsed, `radio_off=1`,
+288,148 bytes free heap and 253,036 bytes minimum heap. It recorded one
+`known_ap_seen` event and `persistence_save=ok events=1`. A separate serial-port
+reset restored `baseline=1 events=1`; `EVENTS` returned 1/4 before and after
+a synthetic conflicting `SCOPE` was rejected with the identity-lock reason.
+The reboot probe sent no `START` and did not turn on the radio. Raw AP identity
+and serial captures remain in ignored `.cache/verification/`. The initial boot
+capture again contained damaged repeated bytes before READY (1,129 lines);
+lines after READY were clean. The session and reboot captures reported zero
+damaged lines. Startup repetition remains unresolved.
+
+No earlier serial stability, OLED or hotspot on/off sequence was repeated.
+The physical router channel-change gate, cooldown, live NEXUS updates and
+OLED/dashboard agreement remain open. No phase-complete tag was created.
+
 ## NEXUS local snapshot checkpoint — 2026-12-16 (IST)
 
 The first NEXUS view reads a completed ignored `spectre_session.py` capture
@@ -23,15 +61,17 @@ unknown routes, read-only method rejection, and loopback binding/Host checks.
 Importing one existing private board capture returned one redacted
 `known_ap_not_seen` event. This is a host software and existing-evidence check;
 NEXUS has **not** had a new board or reboot test. It is a static imported
-snapshot, not live history. The volatile firmware ring, missing cooldown and
-persistent baseline, OLED/dashboard agreement, physical channel-change gate,
-and unresolved pre-READY serial repetition remain open.
+snapshot, not live history. At that checkpoint the firmware ring and baseline
+were volatile. Cooldown, OLED/dashboard agreement, the physical channel-change
+gate and unresolved pre-READY serial repetition remain open.
 
 ## SENTINEL known AP event increment — 2026-12-16 (IST)
 
-A volatile version 1 baseline now snapshots one scoped AP's broadcast SSID,
-BSSID and expected channel. A same-identity channel rescope retains it; a new
-SSID or BSSID clears it and the event ring. Each bounded three-window session
+A version 1 baseline at this earlier checkpoint captured one scoped AP's
+broadcast SSID, BSSID and expected channel. A same-identity channel rescope
+retained it; a new SSID or BSSID cleared it and the event ring then. The current
+NVS implementation rejects a new identity until explicit clear. Each bounded
+three-window session
 records a decision in a four-slot overwrite ring, available through `EVENTS`.
 Each event contains the baseline snapshot, scan channel, windows completed,
 adequate windows, seen count, scan errors, coverage proxy, session start uptime,
@@ -39,8 +79,8 @@ event uptime and a rule reason. `known_ap_not_seen` requires three completed
 windows, no scan errors, at least 100 ms coverage proxy per window and no
 exact-target observation. Scan errors, poor coverage and interrupted sessions
 have separate reasons. A miss describes sampled visibility, not an attack or
-proof of continuous absence. The baseline and events are not persisted across
-reboot; cooldown, NVS validation and NEXUS remain future work.
+proof of continuous absence. At this earlier checkpoint the baseline and events
+were volatile; NVS validation and NEXUS had not yet been implemented.
 
 The existing six synthetic channel-rule assertions and nine new **synthetic**
 session assertions passed with the D:-local classic ESP32 C++11 compiler. The

@@ -23,8 +23,8 @@ discarded during import; the view and exports use `scoped_ap` instead. Every
 route requires the local access token, including unknown routes. The server
 binds only `127.0.0.1` and has no write or radio controls.
 
-This checkpoint is a snapshot viewer. The board's ring and baseline are
-volatile; NEXUS does not yet provide live updates, persistent history, cooldown,
+This checkpoint is a snapshot viewer. Firmware now persists the ring and
+baseline in validated NVS, but NEXUS does not yet provide live updates, cooldown,
 an OLED/dashboard agreement check, or a reboot recovery guarantee. A not-seen
 event describes sampled coverage and does not prove an attack or continuous
 absence. Keep the raw capture directory private.
