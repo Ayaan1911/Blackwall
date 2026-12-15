@@ -1,5 +1,35 @@
 # Verification status
 
+## SPECTRE headless board session — 2026-12-15 (IST)
+
+The owner confirmed USB-only operation with OLED, servo, buzzer and RFID
+disconnected. Immediately before the radio session, the laptop's connected
+2.4 GHz AP matched the owner-authorized broadcast SSID, exact BSSID and channel.
+Those identifiers and all raw serial records remain only in ignored local
+evidence under `.cache/verification/`.
+
+The `spectre_smoke` build passed with 44,080 bytes static RAM and 787,565 bytes
+application flash. The first upload lost chip communication partway through
+flashing at 115200 baud; its cause is unknown and no session started. The
+required recovery upload passed at 57600 baud with flash hashes verified. The
+same firmware then completed one explicitly scoped passive session through one
+115200-baud serial connection.
+
+Hardware result: three of three windows completed, with one exact-scope
+observation in each and no other AP records. Scan durations were 224, 124 and
+122 ms; configured maximum channel dwell was 120 ms per window. The reported
+coverage proxy was 360 ms total. The device reported zero session errors,
+`end=complete`, and `radio_off=1` after requesting `WIFI_OFF` and checking
+`WiFi.getMode()`. Device session elapsed time was 4,138 ms; host start-to-end
+delivery was 4.156 seconds. Observation free heap was 256,228 bytes in each
+window; minimum heap reached 253,972 bytes. End free heap recovered to 289,564
+bytes. The capture contained no damaged lines or observed runtime reset.
+The absent OLED reported no I2C ACK and serial output continued, including a
+heartbeat after completion. This headless run does not verify the OLED SPECTRE
+summary; its visual acceptance remains pending until a separately authorized
+OLED-connected session is appropriate. No observed change is interpreted as an
+attack or anomaly.
+
 ## CORE/SPECTRE compile checkpoint — 2026-12-15 (IST)
 
 Fetched and fast-forwarded clean local `main` from `417e312` to the owner's

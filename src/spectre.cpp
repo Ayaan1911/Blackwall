@@ -62,8 +62,11 @@ void radioOff() {
 
 void finish(const char *reason) {
     radioOff();
-    Serial.printf("[SPECTRE] end=%s windows=%u/%u observations=%u errors=%u elapsed_ms=%lu coverage_ms=%lu free_heap=%u min_heap=%u\n",
+    const bool radioStopped = WiFi.getMode() == WIFI_OFF;
+    if (!radioStopped) ++errors;
+    Serial.printf("[SPECTRE] end=%s windows=%u/%u observations=%u errors=%u radio_off=%u elapsed_ms=%lu coverage_ms=%lu free_heap=%u min_heap=%u\n",
                   reason, windows, kSpectreWindows, observations, errors,
+                  unsigned(radioStopped),
                   static_cast<unsigned long>(millis() - startedAt),
                   static_cast<unsigned long>(coveredMs),
                   ESP.getFreeHeap(), ESP.getMinFreeHeap());
