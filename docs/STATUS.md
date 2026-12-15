@@ -1,5 +1,36 @@
 # Verification status
 
+## SPECTRE OLED-connected board session — 2026-12-15 (IST)
+
+With USB power off, the owner reconnected only the OLED using the previously
+tested GND/3V3/G22/G21 wiring and confirmed all four labels before restoring
+USB. Servo, buzzer and RFID stayed disconnected. CP210x enumerated on COM9.
+The laptop's connected 2.4 GHz AP still matched the authorized exact scope
+immediately before the session. The already uploaded SPECTRE firmware announced
+its idle prompt, so it was used without reflashing. Identifiers and raw serial
+evidence remain in ignored `.cache/verification/`, outside Git.
+
+One 115200-baud serial connection sent `SCOPE` and `START` for one bounded,
+three-window passive session. OLED I2C address 0x3c acknowledged and display
+initialization commands were sent. All three windows returned one observation
+matching the authorized SSID, BSSID and channel; no other AP records appeared.
+Scan durations were 224, 124 and 124 ms against a 120 ms maximum configured
+channel dwell per window; reported coverage proxy totaled 360 ms. Device
+session time was 4,140 ms; host start-to-end delivery was 4.141 seconds.
+Observation free heap was 255,204–255,208 bytes; minimum heap reached 253,440
+bytes. End free heap was 288,552 bytes. The device reported zero errors,
+`end=complete` and `radio_off=1`; the capture had no damaged lines or observed
+runtime reset, and a CORE heartbeat followed completion.
+
+The owner saw readable BLACKWALL/SPECTRE text, counts changing during the
+session, and the final IDLE, 3/3, seen 3, coverage and zero-error summary,
+without clipped or shifted text. This verifies the OLED summary for this
+module; its exact controller, resolution and manufacturer rating remain
+unidentified. Phase 2 remains open: controlled channel-change detection and
+operator STOP behavior have not been hardware tested. Passive scanning is
+configured through the installed API; an independent RF transmission check
+has not been performed.
+
 ## SPECTRE headless board session — 2026-12-15 (IST)
 
 The owner confirmed USB-only operation with OLED, servo, buzzer and RFID

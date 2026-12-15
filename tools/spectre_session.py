@@ -30,6 +30,7 @@ def run(args):
     events = []
     pending = bytearray()
     phase = "ready"
+    spectre_idle_seen = False
     error = None
     port = serial.Serial(port=None, baudrate=115200, timeout=0.1, write_timeout=1)
     port.dtr = False
@@ -59,7 +60,11 @@ def run(args):
                     events.append(event)
                     timed.write(json.dumps(event) + "\n")
                     timed.flush()
+                    if value.startswith("[SPECTRE] idle radio=off;"):
+                        spectre_idle_seen = True
                     if phase == "ready" and value == "[CORE] READY":
+                        if not spectre_idle_seen:
+                            raise RuntimeError("Uploaded firmware did not announce SPECTRE idle; no scope sent")
                         port.write(f"SCOPE {args.bssid} {args.channel} {args.ssid}\n".encode("utf-8"))
                         port.flush()
                         phase = "scope"
