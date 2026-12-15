@@ -1,5 +1,27 @@
 # Verification status
 
+## SPECTRE operator STOP — 2026-12-15 (IST)
+
+Before testing, the laptop's current 2.4 GHz connection still matched the
+owner-authorized exact AP scope, and CP210x enumerated on COM9. The existing
+firmware was used without reflashing. One private, bounded 115200-baud serial
+session sent `SCOPE`, `START`, then `STOP` immediately after the first window
+record while the three-window session was still active. That first record
+matched the exact authorized scope. Host STOP transmission was 188 ms after
+the start record; the end record arrived 31 ms later, well before the second
+window's scheduled start. The device reported `end=operator_stop`, 1/3 windows,
+one observation, zero errors, 249 ms elapsed, and `radio_off=1`. A CORE
+heartbeat followed. The capture contained no damaged lines.
+
+The first completed window calls `WiFi.scanDelete()` before command handling,
+and STOP's `radioOff()` path calls it again before requesting `WIFI_OFF`.
+Free heap rose from 255,208 bytes in the observation to 288,552 bytes at STOP;
+minimum heap was 253,456 bytes. This supports successful cleanup, although
+the serial protocol does not expose the SDK's internal scan-result count after
+deletion. The router's local admin page required login; manual 2.4 GHz channel
+controls have not yet been confirmed. No router setting was changed.
+Private identifiers and raw evidence remain under ignored `.cache/verification/`.
+
 ## SPECTRE OLED-connected board session — 2026-12-15 (IST)
 
 With USB power off, the owner reconnected only the OLED using the previously

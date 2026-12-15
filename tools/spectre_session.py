@@ -31,6 +31,7 @@ def run(args):
     pending = bytearray()
     phase = "ready"
     spectre_idle_seen = False
+    stop_sent_at_host_s = None
     error = None
     port = serial.Serial(port=None, baudrate=115200, timeout=0.1, write_timeout=1)
     port.dtr = False
@@ -74,7 +75,14 @@ def run(args):
                         port.flush()
                         phase = "session"
                         deadline = now + 15
-                    elif phase == "session" and value.startswith("[SPECTRE] end="):
+                    elif (phase == "session" and args.stop_after_first_window
+                          and value.startswith("[SPECTRE] window=1 ")):
+                        port.write(b"STOP\n")
+                        port.flush()
+                        stop_sent_at_host_s = round(now - started, 3)
+                        phase = "stopping"
+                        deadline = now + 5
+                    elif phase in ("session", "stopping") and value.startswith("[SPECTRE] end="):
                         phase = "complete"
                         deadline = now + 1.2
             if phase != "complete":
@@ -88,6 +96,7 @@ def run(args):
     summary = {"started_utc": started_utc, "port": args.port, "baud": 115200,
                "phase": phase, "error": error, "port_closed": not port.is_open,
                "host_elapsed_s": round(time.monotonic() - started, 3),
+               "stop_sent_at_host_s": stop_sent_at_host_s,
                "line_count": len(events),
                "damaged_lines": sum("\ufffd" in e["text"] for e in events)}
     (output / "capture_summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
@@ -103,6 +112,7 @@ def main():
     parser.add_argument("--channel", required=True, type=int)
     parser.add_argument("--ssid", required=True)
     parser.add_argument("--output", required=True)
+    parser.add_argument("--stop-after-first-window", action="store_true")
     args = parser.parse_args()
     if not re.fullmatch(r"COM[1-9][0-9]*", args.port):
         parser.error("Use an enumerated COM port")
