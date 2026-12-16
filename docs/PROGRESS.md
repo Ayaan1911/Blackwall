@@ -9,9 +9,18 @@ Evidence source: [STATUS](STATUS.md). This concise file is for resuming work wit
 | OLED I2C and display | Hardware tested for this module | 0x3c ACK; owner saw readable updating text; missing display did not stop serial |
 | OLED exact controller/resolution/manufacturer rating | Unknown | Compatible 3.3 V bench trial does not identify part |
 | SPECTRE | Scoped scans, OLED, STOP and phone hotspot on/off/on hardware tested | Hotspot present 3/3, then not seen 3/3, then new-BSSID reappearance 3/3; no missing-device event. Router channel-change gate pending. |
-| SENTINEL / NEXUS | First alert label and live NEXUS follower board-tested | One older stored phone identity was not seen in 3/3 adequate windows: `known_ap_not_seen`, zero errors, 2/4 serial and redacted NEXUS events; OLED scan summary matched. Repeated-alert suppression remains synthetic only because the phone BSSID changed. Pre-READY damage persists. |
+| SENTINEL / NEXUS | First alert label, OLED alert view and live NEXUS follower board-tested | Older scoped phone identity not seen in 3/3 adequate windows; latest alert showed 3/4 events on serial and OLED. Same-boot suppression remains unverified after a private helper closed the port early. Serial damage remains intermittent. |
 | PHANTOM / TRACE / WATCHTOWER / CHAOS / GHOST / AEGIS | Planned | No implementation yet |
-| Local Git | `da39755` was the starting checkpoint | Completed evidence preserved; private captures ignored |
+| Local Git | `e034541` was the starting checkpoint | Completed evidence preserved; private captures ignored |
+
+One corrected bounded phone-hotspot-off session on the stored older identity
+raised `known_ap_not_seen`: 3/3 adequate windows, 360 ms coverage, zero scan
+errors, radio off, and 3/4 events. The owner confirmed the new OLED alert and
+3/4 count are readable and unclipped. An ignored helper error closed the
+serial connection after the first `EVENTS` snapshot, so the second in-boot
+session and suppression OLED label remain unverified. A separate rejected
+scope from a truncated private SSID sent no START; its two damaged post-READY
+lines remain private evidence. See latest STATUS. No baseline was cleared.
 
 The new OLED layout was uploaded and checked with the owner, without a radio
 session. The board restored a baseline and 2/4 events; a complete serial
@@ -25,10 +34,10 @@ The new SENTINEL OLED view has compact result and retained-ring count rows,
 alongside SPECTRE windows, seen count, coverage, errors and uptime. Normal
 presence, sampled scoped absence, scan failure, poor coverage, STOP and
 suppression have distinct labels; restored history is marked as history.
-Static synthetic assertions and all four firmware builds passed. The new
-layout has **not** been uploaded or visually checked; a short OLED-connected
-board check is pending after current wiring is confirmed. No radio or long
-stability test was repeated. See the newest STATUS entry and [SENTINEL](SENTINEL.md).
+Static synthetic assertions and all four firmware builds passed. The
+restored-history and first-alert layouts have since been uploaded and visually
+checked; the suppression layout remains pending. See STATUS and
+[SENTINEL](SENTINEL.md).
 
 Offline startup investigation: the latest private raw capture has 2,370
 damaged pre-READY lines and zero damaged post-READY lines. Raw bytes and

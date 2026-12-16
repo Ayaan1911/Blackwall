@@ -1,5 +1,48 @@
 # Verification status
 
+## SENTINEL first-alert OLED check; suppression pending — 2026-12-16 (IST)
+
+The owner confirmed USB, tested OLED wiring, disconnected servo/buzzer/RFID,
+and the phone hotspot off. Firmware from the previous checkpoint remained on
+the board; no upload, NVS clear, baseline replacement or router change was
+performed. Private stored-event evidence supplied the older baseline's exact
+SSID, BSSID and confirmed channel 6. No identifiers or raw captures entered
+Git.
+
+An ignored one-off helper's first `SCOPE` was rejected as
+`baseline_identity_locked_clear_required` because its private parser cut an
+SSID containing a space at the first word. It sent no `START` and performed
+no scan. That 100-second capture retained a repeated pre-READY fragment,
+two damaged post-READY lines and zero post-READY reset markers. Raw bytes and
+decoded JSONL agree; the damaged lines remain unexplained serial-path
+evidence. The parser was corrected to use the complete private SSID, and the
+helper now stops immediately on a rejected scope.
+
+The corrected attempt used one continuous serial connection for its first
+bounded passive `START` only. NVS restored a baseline and 2/4 events. The
+scope was accepted. The session completed 3/3 windows with zero exact-target
+observations, 360 ms coverage proxy, zero scan errors, `radio_off=1`, and
+4,128 ms device session time. End free/minimum heap was 288,072/253,004 bytes.
+Firmware reported `alert=raised reason=known_ap_not_seen`; `EVENTS` reported
+3/4 retained records and cooldown armed with zero suppressed. The owner saw
+readable `ALERT scoped not seen`, `Events 3/4`, and `IDLE 3/3 seen 0`, with no
+clipping or shift. This verifies only that the **older scoped identity** was
+not observed in three adequate sampled windows; it does not establish that
+the phone was absent or that an attack occurred.
+
+The helper mistakenly counted the just-recorded event line before the
+`EVENTS` header as a fourth snapshot line, declared a false acceptance
+failure and closed the port after 5.187 seconds. The private helper was fixed
+to count only lines following `stored_events=`, but no further scan was run.
+The required second `START` within the same connection was therefore not
+performed; `alert=suppressed`, unchanged ring count and the suppressed OLED
+label remain **unverified on hardware**. The first alert's deferred NVS save
+was not observed before capture close; its persistence is unverified. The
+corrected capture preserved a large repeated pre-READY burst, but had zero
+damaged pre- or post-READY lines and no post-READY reset marker. Earlier
+intermittent startup and post-READY damage remain unresolved. No
+phase-complete tag was created.
+
 ## SENTINEL OLED restored-history board check — 2026-12-16 (IST)
 
 The owner confirmed USB and the previously tested 3V3/GND/G22/G21 OLED wiring;
