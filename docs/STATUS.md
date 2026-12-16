@@ -1,5 +1,32 @@
 # Verification status
 
+## NEXUS live capture follower — 2026-12-16 (IST)
+
+The localhost, authenticated, read-only NEXUS server can follow a private
+`serial.jsonl` capture on authorized requests. Its page refreshes every two
+seconds; JSON/CSV read the latest complete four-slot `EVENTS` snapshot. Pending
+lines or incomplete snapshots never replace the last valid view. Repeated
+identical snapshots do not duplicate events. Malformed records invalidate the
+pending snapshot, while truncation/replacement restarts parsing and preserves
+the last valid view until a new complete ring arrives. Capture completion and
+error states are exposed without raw identifiers. Per-file processing is capped
+at 2 MB and 20,000 lines; retained lines and events are bounded.
+
+The separate serial capture helper now accepts `--events` for an existing
+persisted baseline and waits for the complete `EVENTS` response. NEXUS itself
+never opens a COM port or sends firmware commands. Seven synthetic host tests
+passed: the four prior parsing/redaction/escaping/access tests and three new
+tests for appended/partial/duplicate/malformed snapshots, truncation,
+replacement, completion/error/bounds, and authenticated routes after a live
+update. Python syntax compilation passed. No board, hotspot, reboot, or live
+serial capture test was run for this checkpoint. The operator must start a
+separate authorized private `--events` capture for actual live data.
+
+SENTINEL's five-minute alert cooldown is implemented and compiled, with
+synthetic checks; it is not yet board-tested. NEXUS follows the event ring but
+does not display the volatile suppression count. OLED/dashboard agreement,
+physical router channel change and pre-READY serial repetition remain open.
+
 ## SENTINEL alert policy checkpoint — 2026-12-16 (IST)
 
 The newly built firmware classifies an adequately sampled known-AP absence as a
@@ -28,7 +55,7 @@ including an EVENTS snapshot followed by the new cooldown status line. This
 new policy has **not** been uploaded or tested on a board. Earlier hotspot
 and persistence hardware evidence remains valid for the
 previous firmware checkpoint. Physical router channel change, OLED/dashboard
-agreement, live NEXUS updates and pre-READY serial repetition remain open.
+agreement, a live board-to-NEXUS check and pre-READY serial repetition remain open.
 
 ## SENTINEL NVS checkpoint — 2026-12-16 (IST)
 
@@ -65,8 +92,9 @@ lines after READY were clean. The session and reboot captures reported zero
 damaged lines. Startup repetition remains unresolved.
 
 No earlier serial stability, OLED or hotspot on/off sequence was repeated.
-The physical router channel-change gate, cooldown, live NEXUS updates and
-OLED/dashboard agreement remain open. No phase-complete tag was created.
+At that checkpoint, cooldown and live NEXUS updates were still open; the
+current host-tested implementation is described above. Physical router channel
+change and OLED/dashboard agreement remain open. No phase-complete tag was created.
 
 ## NEXUS local snapshot checkpoint — 2026-12-16 (IST)
 
@@ -90,10 +118,11 @@ redaction, HTML escaping, JSON/CSV format, authentication for page/export and
 unknown routes, read-only method rejection, and loopback binding/Host checks.
 Importing one existing private board capture returned one redacted
 `known_ap_not_seen` event. This is a host software and existing-evidence check;
-NEXUS has **not** had a new board or reboot test. It is a static imported
-snapshot, not live history. At that checkpoint the firmware ring and baseline
-were volatile. Cooldown, OLED/dashboard agreement, the physical channel-change
-gate and unresolved pre-READY serial repetition remain open.
+NEXUS had **not** had a new board or reboot test at that checkpoint. It was a
+static imported snapshot then; the live file follower is described above. At
+that point the firmware ring and baseline were volatile. Current firmware has
+NVS persistence and a synthetic-tested cooldown. OLED/dashboard agreement,
+physical channel change and unresolved pre-READY serial repetition remain open.
 
 ## SENTINEL known AP event increment — 2026-12-16 (IST)
 

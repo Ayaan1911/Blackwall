@@ -32,6 +32,8 @@ def run(args):
     phase = "ready"
     spectre_idle_seen = False
     stop_sent_at_host_s = None
+    events_expected = None
+    events_seen = 0
     error = None
     port = serial.Serial(port=None, baudrate=115200, timeout=0.1, write_timeout=1)
     port.dtr = False
@@ -92,13 +94,29 @@ def run(args):
                         phase = "stopping"
                         deadline = now + 5
                     elif phase in ("session", "stopping") and value.startswith("[SPECTRE] end="):
-                        if args.baseline_channel is not None:
+                        if args.baseline_channel is not None or args.events:
                             port.write(b"EVENTS\n")
                             port.flush()
-                        phase = "complete"
-                        deadline = now + 1.2
+                            phase = "events"
+                            deadline = now + 3
+                        else:
+                            phase = "complete"
+                            deadline = now + 1.2
+                    elif phase == "events" and value.startswith("[SENTINEL] stored_events="):
+                        marker = re.fullmatch(r"\[SENTINEL\] stored_events=([0-4])/4", value)
+                        if marker:
+                            events_expected = int(marker[1])
+                            if events_expected == 0:
+                                phase = "complete"
+                                deadline = now + 0.3
+                    elif (phase == "events" and events_expected is not None and
+                          value.startswith("[SENTINEL] event ")):
+                        events_seen += 1
+                        if events_seen == events_expected:
+                            phase = "complete"
+                            deadline = now + 0.3
             if phase != "complete":
-                error = f"Session stopped in phase {phase} before an end record"
+                error = f"Capture stopped in phase {phase} before completion"
             if pending:
                 (output / "serial.trailing").write_bytes(pending)
     except (Exception, KeyboardInterrupt) as exc:
@@ -111,6 +129,7 @@ def run(args):
                "phase": phase, "error": error, "port_closed": not port.is_open,
                "host_elapsed_s": round(time.monotonic() - started, 3),
                "stop_sent_at_host_s": stop_sent_at_host_s,
+               "events_expected": events_expected, "events_seen": events_seen,
                "line_count": len(events),
                "pre_ready_lines": ready_index,
                "from_ready_lines": None if ready_index is None else len(events) - ready_index,
@@ -130,6 +149,8 @@ def main():
     parser.add_argument("--ssid", required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--stop-after-first-window", action="store_true")
+    parser.add_argument("--events", action="store_true",
+                        help="Request the bounded EVENTS ring after the session")
     args = parser.parse_args()
     if not re.fullmatch(r"COM[1-9][0-9]*", args.port):
         parser.error("Use an enumerated COM port")

@@ -1,4 +1,4 @@
-"""Read-only local view of one captured SENTINEL EVENTS ring snapshot."""
+"""Read-only local view of private SENTINEL EVENTS ring snapshots."""
 
 import argparse
 import base64
@@ -10,6 +10,7 @@ import json
 import os
 import re
 import secrets
+import threading
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -21,6 +22,8 @@ PRIVATE_ROOT = (PROJECT_ROOT / ".cache" / "verification").resolve()
 TOKEN_FILE = PROJECT_ROOT / ".cache" / "nexus" / "token"
 MAX_CAPTURE_BYTES = 2_000_000
 MAX_CAPTURE_LINES = 20_000
+MAX_LINE_BYTES = 8192
+READ_CHUNK_BYTES = 8192
 CAPACITY = 4
 REASONS = frozenset({"known_ap_seen", "known_ap_not_seen", "scan_failed",
                      "coverage_insufficient", "session_incomplete"})
@@ -67,6 +70,9 @@ def load_snapshot(capture_dir):
         raise ValueError("Capture must be inside the project's ignored .cache/verification")
     log = directory / "serial.jsonl"
     summary = directory / "capture_summary.json"
+    if (not log.resolve().is_relative_to(PRIVATE_ROOT) or
+            not summary.resolve().is_relative_to(PRIVATE_ROOT)):
+        raise ValueError("Capture files must remain inside the private directory")
     if log.stat().st_size > MAX_CAPTURE_BYTES:
         raise ValueError("Capture exceeds 2 MB import limit")
     metadata = json.loads(summary.read_text(encoding="utf-8"))
@@ -117,6 +123,203 @@ def load_snapshot(capture_dir):
             "capture_started_utc": started.isoformat(), "events": latest}
 
 
+class CaptureFollower:
+    """Incrementally accept complete EVENTS snapshots from one private JSONL file.
+
+    Only redacted ring entries are retained. Partial lines and snapshots are
+    bounded; a damaged record invalidates the pending snapshot, not the view.
+    """
+
+    def __init__(self, capture_dir):
+        self.directory = Path(capture_dir).resolve()
+        if not self.directory.is_relative_to(PRIVATE_ROOT):
+            raise ValueError("Capture must be inside the project's ignored .cache/verification")
+        self.log = self.directory / "serial.jsonl"
+        self.summary = self.directory / "capture_summary.json"
+        self.lock = threading.Lock()
+        self.events = []
+        self.has_snapshot = False
+        self.generation = 0
+        self.malformed = 0
+        self.started_utc = "pending"
+        self.state = "waiting_for_events"
+        self._reset_file()
+
+    def _reset_file(self):
+        self.identity = None
+        self.offset = 0
+        self.mtime_ns = None
+        self.tail = b""
+        self.partial = b""
+        self.discarding = False
+        self.pending = None
+        self.bytes_read = 0
+        self.lines_read = 0
+        self.limit_reached = False
+        self.malformed = 0
+        self.awaiting_new_snapshot = True
+
+    def _bad_record(self):
+        self.malformed = min(self.malformed + 1, MAX_CAPTURE_LINES)
+        self.pending = None
+
+    def _accept_snapshot(self, events):
+        indexed = [{**event, "index": i} for i, event in enumerate(events, 1)]
+        if self.awaiting_new_snapshot:
+            self.started_utc = "pending"
+            self.awaiting_new_snapshot = False
+        if not self.has_snapshot or indexed != self.events:
+            self.events = indexed
+            self.generation += 1
+            self.has_snapshot = True
+
+    def _record(self, raw):
+        self.lines_read += 1
+        if self.lines_read > MAX_CAPTURE_LINES:
+            self.limit_reached = True
+            return
+        try:
+            record = json.loads(raw.decode("utf-8"))
+            text = record["text"]
+            if not isinstance(text, str):
+                raise ValueError("Missing text")
+        except (UnicodeError, ValueError, KeyError, TypeError):
+            self._bad_record()
+            return
+        marker = SNAPSHOT.fullmatch(text)
+        if text.startswith("[SENTINEL] stored_events=") and marker is None:
+            self._bad_record()
+            return
+        if marker:
+            if self.pending is not None:
+                self._bad_record()
+            count = int(marker[1])
+            if count == 0:
+                self.pending = None
+                self._accept_snapshot([])
+            else:
+                self.pending = (count, [])
+            return
+        if self.pending is not None and text.startswith("[SENTINEL] event "):
+            count, events = self.pending
+            try:
+                events.append(parse_event(text))
+            except ValueError:
+                self._bad_record()
+                return
+            if len(events) == count:
+                self._accept_snapshot(events)
+                self.pending = None
+
+    def _chunk(self, data):
+        pieces = data.split(b"\n")
+        for index, piece in enumerate(pieces):
+            complete = index < len(pieces) - 1
+            if self.discarding:
+                if complete:
+                    self.discarding = False
+                continue
+            if len(self.partial) + len(piece) > MAX_LINE_BYTES:
+                self.partial = b""
+                self._bad_record()
+                self.discarding = not complete
+                continue
+            self.partial += piece
+            if complete:
+                self._record(self.partial.rstrip(b"\r"))
+                self.partial = b""
+            if self.limit_reached:
+                return
+
+    def _completion(self, log_mtime_ns):
+        try:
+            if not self.summary.resolve().is_relative_to(PRIVATE_ROOT):
+                return "summary_invalid"
+            stat = self.summary.stat()
+            if stat.st_size > 16384 or stat.st_mtime_ns < log_mtime_ns:
+                return "following"
+            metadata = json.loads(self.summary.read_text(encoding="utf-8"))
+            started = metadata.get("started_utc")
+            if isinstance(started, str) and len(started) <= 64:
+                parsed = datetime.fromisoformat(started)
+                if parsed.tzinfo is not None and not self.awaiting_new_snapshot:
+                    self.started_utc = parsed.isoformat()
+            if metadata.get("error") is not None or metadata.get("phase") != "complete":
+                return "capture_error"
+            if self.pending or self.partial:
+                return "complete_with_partial_snapshot"
+            return "complete_without_snapshot" if self.awaiting_new_snapshot else "complete"
+        except FileNotFoundError:
+            return "following"
+        except (ValueError, TypeError, OSError):
+            return "summary_invalid"
+
+    def poll(self):
+        with self.lock:
+            try:
+                if not self.log.resolve().is_relative_to(PRIVATE_ROOT):
+                    raise ValueError("Capture path escaped private directory")
+                stat = self.log.stat()
+            except FileNotFoundError:
+                self._reset_file()
+                self.state = "waiting_for_capture"
+                return self._snapshot()
+            identity = (stat.st_dev, stat.st_ino)
+            replaced = (self.identity is not None and identity != self.identity)
+            rewritten = (self.identity is not None and stat.st_size == self.offset
+                         and stat.st_mtime_ns != self.mtime_ns)
+            if replaced or stat.st_size < self.offset or rewritten:
+                self._reset_file()
+            self.identity = identity
+            self.mtime_ns = stat.st_mtime_ns
+            if self.limit_reached:
+                self.state = "limit_exceeded"
+                return self._snapshot()
+            try:
+                source_file = self.log.open("rb")
+            except (FileNotFoundError, PermissionError):
+                self._reset_file()
+                self.state = "waiting_for_capture"
+                return self._snapshot()
+            with source_file as source:
+                if self.tail and self.offset >= len(self.tail):
+                    source.seek(self.offset - len(self.tail))
+                    if source.read(len(self.tail)) != self.tail:
+                        self._reset_file()
+                        self.identity = identity
+                end = stat.st_size
+                source.seek(self.offset)
+                while self.offset < end and not self.limit_reached:
+                    remaining = MAX_CAPTURE_BYTES - self.bytes_read
+                    if remaining <= 0:
+                        self.limit_reached = True
+                        break
+                    chunk = source.read(min(READ_CHUNK_BYTES, end - self.offset, remaining))
+                    if not chunk:
+                        break
+                    self._chunk(chunk)
+                    self.offset += len(chunk)
+                    self.bytes_read += len(chunk)
+                    self.tail = (self.tail + chunk)[-128:]
+                if self.offset < end and self.bytes_read >= MAX_CAPTURE_BYTES:
+                    self.limit_reached = True
+            if self.limit_reached:
+                self.state = "limit_exceeded"
+            else:
+                completion = self._completion(stat.st_mtime_ns)
+                self.state = ("following_with_malformed_records" if self.malformed and
+                              completion == "following" else
+                              "complete_with_malformed_records" if self.malformed and
+                              completion == "complete" else completion)
+            return self._snapshot()
+
+    def _snapshot(self):
+        return {"schema_version": 1, "source": "followed_events_ring",
+                "capture_started_utc": self.started_utc, "capture_state": self.state,
+                "generation": self.generation, "malformed_records": self.malformed,
+                "events": [event.copy() for event in self.events]}
+
+
 def json_export(snapshot):
     return (json.dumps(snapshot, ensure_ascii=True, indent=2) + "\n").encode("utf-8")
 
@@ -129,7 +332,7 @@ def csv_export(snapshot):
     return output.getvalue().encode("utf-8")
 
 
-def html_view(snapshot, label):
+def html_view(snapshot, label, follow=False):
     esc = lambda value: html.escape(str(value), quote=True)
     headers = ("#", "Reason", "Target", "Baseline v", "Baseline ch", "Scan ch",
                "Windows", "Adequate", "Seen", "Errors", "Coverage ms", "Uptime ms")
@@ -143,11 +346,14 @@ def html_view(snapshot, label):
         rows.append("<tr>" + "".join(f"<td>{esc(cell)}</td>" for cell in cells) + "</tr>")
     if not rows:
         rows.append('<tr><td colspan="12">No stored events</td></tr>')
-    page = ("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\">"
+    refresh = '<meta http-equiv="refresh" content="2">' if follow else ""
+    state = snapshot.get("capture_state", "complete")
+    page = ("<!doctype html><html lang=\"en\"><meta charset=\"utf-8\">" + refresh +
             "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
             "<title>BLACKWALL NEXUS</title><h1>BLACKWALL NEXUS</h1>"
             f"<p>Imported ring snapshot: {esc(label)}. Capture started: "
-            f"{esc(snapshot['capture_started_utc'])}. Device uptime orders the timeline.</p>"
+            f"{esc(snapshot['capture_started_utc'])}. State: {esc(state)}. "
+            "Device uptime orders the timeline.</p>"
             "<p>Identifiers are redacted. Not seen means no target observation during "
             "the recorded scan coverage; it does not prove continuous absence.</p>"
             '<nav><a href="/events.json">Redacted JSON</a> · '
@@ -158,12 +364,10 @@ def html_view(snapshot, label):
 
 
 def make_handler(snapshot, token, label):
-    page = html_view(snapshot, label)
-    exported_json = json_export(snapshot)
-    exported_csv = csv_export(snapshot)
-    routes = {"/": ("text/html; charset=utf-8", page),
-              "/events.json": ("application/json; charset=utf-8", exported_json),
-              "/events.csv": ("text/csv; charset=utf-8", exported_csv)}
+    follow = isinstance(snapshot, CaptureFollower)
+    route_types = {"/": "text/html; charset=utf-8",
+                   "/events.json": "application/json; charset=utf-8",
+                   "/events.csv": "text/csv; charset=utf-8"}
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args):
@@ -207,11 +411,13 @@ def make_handler(snapshot, token, label):
                 self._respond(405, "text/plain; charset=utf-8", b"Read only\n", send_body)
                 return
             route = urlsplit(self.path).path
-            if route not in routes:
+            if route not in route_types:
                 self._respond(404, "text/plain; charset=utf-8", b"Not found\n", send_body)
                 return
-            content_type, body = routes[route]
-            self._respond(200, content_type, body, send_body)
+            current = snapshot.poll() if follow else snapshot
+            body = (html_view(current, label, follow=follow) if route == "/" else
+                    json_export(current) if route == "/events.json" else csv_export(current))
+            self._respond(200, route_types[route], body, send_body)
 
         def do_GET(self):
             self._serve()
@@ -254,10 +460,14 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--check", action="store_true",
                         help="Validate a private ring snapshot and print only redacted counts")
+    parser.add_argument("--follow", action="store_true",
+                        help="Follow a private JSONL capture as it grows")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("Port must be 1..65535")
-    snapshot = load_snapshot(args.capture_dir)
+    if args.check and args.follow:
+        parser.error("Choose either --check or --follow")
+    snapshot = CaptureFollower(args.capture_dir) if args.follow else load_snapshot(args.capture_dir)
     if args.check:
         print(json.dumps({"events": len(snapshot["events"]),
                           "reasons": [event["reason"] for event in snapshot["events"]]}))
