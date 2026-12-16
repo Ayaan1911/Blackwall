@@ -36,13 +36,15 @@ bool beginDisplay() {
 void renderDisplay(uint32_t seconds, uint32_t freeHeap) {
     display.clearDisplay();
 #ifdef BW_SPECTRE
-    char summary[64];
-    spectreSummary(summary, sizeof(summary));
-    display.setCursor(0, 2);
-    display.println("BLACKWALL");
-    display.setCursor(0, 16);
-    display.println(summary);
-    display.setCursor(0, 52);
+    char lines[4][22];
+    spectreDisplayLines(lines);
+    display.setCursor(0, 0);
+    display.println("BLACKWALL SPECTRE");
+    for (uint8_t row = 0; row < 4; ++row) {
+        display.setCursor(0, 11 + row * 10);
+        display.println(lines[row]);
+    }
+    display.setCursor(0, 54);
     display.print("Up ");
     display.print(seconds);
 #else

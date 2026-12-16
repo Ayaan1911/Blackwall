@@ -58,3 +58,19 @@ they are not wall-clock times and cannot order events across reboots on their
 own. The existing NVS version 1 record is unchanged. Capturing serial output
 preserves the per-session suppression explanation; a reboot clears the in-RAM
 count.
+
+## OLED result view
+
+On the provisional 128-by-64 display, the SPECTRE page keeps its window/seen
+count, coverage proxy, error count, channel and uptime. Its result row says
+`Scoped AP seen` for normal evidence; `ALERT scoped not seen` only when the
+exact scoped identity was not observed across all three adequate sampled
+windows. `ALERT scan failed` and `ALERT poor coverage` do not assert absence.
+`Operator STOP` is operational, not an alert. `SUPPR ...` means an equivalent
+alert was suppressed by cooldown: the visible `Events n/4` ring count does
+not rise and no new event is saved. `History only` after reboot denotes
+restored events, not a new observation. `No baseline` is explicit. The page
+never displays SSID or BSSID. The ring count reflects RAM immediately; wait
+for serial `persistence_save=ok` before treating the latest change as saved
+to NVS. These new labels have software verification only until an operator
+confirms readable, updating pixels on the connected module.

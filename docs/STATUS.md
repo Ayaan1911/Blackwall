@@ -1,5 +1,33 @@
 # Verification status
 
+## SENTINEL OLED result view — 2026-12-16 (IST)
+
+The SPECTRE OLED layout now shows BLACKWALL SPECTRE, the live window/seen
+counts, a latest-result label, the retained event-ring count out of four and
+channel, coverage/errors, and uptime. Labels distinguish scoped AP seen
+(ordinary evidence), sampled scoped identity not seen (alert), scan failure,
+poor coverage, operator STOP and a suppressed repeat. `SUPPR` means the
+alert was printed over serial but added no event or NVS write. A boot with
+restored events says `History only` until a new session completes; no baseline
+says `No baseline`. A new START clears the previous current-result label.
+No SSID or BSSID is sent to the OLED. Coverage remains the scan-duration
+proxy, not continuous RF airtime. The ring count may precede its deferred
+NVS save; serial `persistence_save=ok` confirms flash persistence.
+
+Verification is software only. C++11 synthetic assertions for no baseline,
+restored history, presence, absence, suppression with unchanged count,
+scan failure, poor coverage, STOP and bounded 21-character rows passed with
+the pinned Xtensa compiler; the existing channel and session/policy assertions
+also passed. All four firmware environments compiled with `TEMP`/`TMP` under
+ignored `.cache/tmp`. The first combined build hit the known missing
+`serial_smoke/.sconsign311.dblite` parent-directory error before compilation;
+creating that ignored build directory and retrying only `serial_smoke` passed.
+`spectre_smoke` uses 44,480 bytes static RAM and 797,273 bytes application
+flash. No firmware upload, OLED observation, radio session or headless board
+check was run for this change. Visual readability, update timing and continued
+serial behavior with the new view remain pending a short board check after
+the OLED wiring is confirmed. Earlier completed evidence remains unchanged.
+
 ## Offline serial startup investigation — 2026-12-16 (IST)
 
 No board, radio, upload or long serial retest was run. An offline analyzer

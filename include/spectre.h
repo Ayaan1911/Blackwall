@@ -12,3 +12,4 @@ void spectreSetup();
 void spectrePoll(uint32_t now);
 void spectreInput(char input);
 void spectreSummary(char *out, size_t capacity);
+void spectreDisplayLines(char (&lines)[4][22]);

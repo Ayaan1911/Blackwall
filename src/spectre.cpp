@@ -3,6 +3,7 @@
 #include "sentinel_channel.h"
 #include "sentinel_session.h"
 #include "sentinel_policy.h"
+#include "sentinel_display.h"
 #include "sentinel_store.h"
 #include <Arduino.h>
 #include <Preferences.h>
@@ -30,6 +31,9 @@ SentinelReason lastAlertReason = SentinelReason::not_applicable;
 uint64_t lastAlertAtMs = 0;
 uint32_t suppressedCount = 0;
 uint32_t lastSuppressedUptimeMs = 0;
+bool hasDisplayResult = false;
+SentinelReason displayReason = SentinelReason::not_applicable;
+AlertDecision displayDecision = AlertDecision::operational;
 bool clockReady = false;
 uint32_t lastClockRawMs = 0;
 uint64_t extendedClockMs = 0;
@@ -150,6 +154,9 @@ bool clearStore() {
     lastAlertReason = SentinelReason::not_applicable;
     lastAlertAtMs = 0;
     suppressedCount = lastSuppressedUptimeMs = 0;
+    hasDisplayResult = false;
+    displayReason = SentinelReason::not_applicable;
+    displayDecision = AlertDecision::operational;
     return true;
 }
 
@@ -259,6 +266,9 @@ void recordSession(const char *endReason) {
     const uint64_t now = updateClock(rawNow);
     const AlertDecision decision = decideAlert(reason, alertArmed,
                                                 lastAlertReason, lastAlertAtMs, now);
+    hasDisplayResult = true;
+    displayReason = reason;
+    displayDecision = decision;
     if (!retainEvent(decision)) {
         if (suppressedCount != UINT32_MAX) ++suppressedCount;
         lastSuppressedUptimeMs = rawNow;
@@ -352,6 +362,7 @@ void processCommand() {
         windows = observations = errors = 0;
         adequateWindows = 0;
         coveredMs = 0;
+        hasDisplayResult = false;
         startedAt = millis();
         nextAt = startedAt;
         running = true;
@@ -536,5 +547,14 @@ void spectreSummary(char *out, size_t capacity) {
     snprintf(out, capacity, "SPECTRE %s\n%u/%u seen %u\nCov %lums\nErr %u Ch %u",
              running ? "RUN" : "IDLE", windows, kSpectreWindows, observations,
              static_cast<unsigned long>(coveredMs), errors, scopeChannel);
+}
+
+void spectreDisplayLines(char (&lines)[4][22]) {
+    const SentinelDisplayState state = {
+        baseline.version != 0, running, hasDisplayResult, displayReason,
+        displayDecision, eventCount, windows, observations, errors,
+        scopeChannel, coveredMs
+    };
+    formatSentinelDisplay(state, lines);
 }
 #endif
