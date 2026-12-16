@@ -11,7 +11,15 @@ Evidence source: [STATUS](STATUS.md). This concise file is for resuming work wit
 | SPECTRE | Scoped scans, OLED, STOP and phone hotspot on/off/on hardware tested | Hotspot present 3/3, then not seen 3/3, then new-BSSID reappearance 3/3; no missing-device event. Router channel-change gate pending. |
 | SENTINEL / NEXUS | First alert label and live NEXUS follower board-tested | One older stored phone identity was not seen in 3/3 adequate windows: `known_ap_not_seen`, zero errors, 2/4 serial and redacted NEXUS events; OLED scan summary matched. Repeated-alert suppression remains synthetic only because the phone BSSID changed. Pre-READY damage persists. |
 | PHANTOM / TRACE / WATCHTOWER / CHAOS / GHOST / AEGIS | Planned | No implementation yet |
-| Local Git | `dbaefc0` was the starting checkpoint | Completed evidence preserved; private captures ignored |
+| Local Git | `da39755` was the starting checkpoint | Completed evidence preserved; private captures ignored |
+
+The new OLED layout was uploaded and checked with the owner, without a radio
+session. The board restored a baseline and 2/4 events; a complete serial
+`EVENTS` reply agreed. The owner saw readable `History only`, `Events 2/4`,
+idle scan counts, coverage/errors and increasing uptime with no clipping or
+shift. This verifies the restored-history view, not the new alert or
+suppression labels on hardware. The short private serial capture was clean;
+older intermittent pre-READY damage remains unresolved. See latest STATUS.
 
 The new SENTINEL OLED view has compact result and retained-ring count rows,
 alongside SPECTRE windows, seen count, coverage, errors and uptime. Normal

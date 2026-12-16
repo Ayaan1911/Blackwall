@@ -1,5 +1,34 @@
 # Verification status
 
+## SENTINEL OLED restored-history board check — 2026-12-16 (IST)
+
+The owner confirmed USB and the previously tested 3V3/GND/G22/G21 OLED wiring;
+servo, buzzer and RFID were disconnected. One CP210x port was detected. The
+ignored `spectre_smoke` build directory had disappeared, so an initial
+PlatformIO upload stopped before flashing with a missing `.sconsign311.dblite`
+parent directory. Recreating that ignored directory and rebuilding only
+`spectre_smoke` passed at 44,480 bytes static RAM and 797,273 bytes application
+flash. One upload then passed flash hash verification and reset the board.
+
+A single private, 3.074-second serial capture opened the port, reset the board
+and sent only `EVENTS` after READY; no `SCOPE`, `START`, scan or store-clear
+command was sent. NVS reported `persistence_restore=ok baseline=1 events=2`.
+The complete `EVENTS` reply reported 2/4 retained events, in order: earlier
+normal presence and scoped identity not seen. The radio-off idle announcement
+appeared before READY. Two CORE heartbeats followed READY; zero decoded lines
+were damaged before or after READY in this short capture. The port closed.
+This short clean startup does not resolve the prior intermittent pre-READY
+damage or the separate earlier failed 600-second capture.
+
+The owner visually confirmed `BLACKWALL SPECTRE`, `History only`,
+`Events 2/4 Ch --`, `IDLE 0/3 seen 0`, coverage/errors and an increasing Up
+value were visible, with no clipping or shift. `History only` correctly describes the
+restored ring; it is not a new alert. This comparison uses the board's actual
+restored 2/4 count, without assuming the prior NEXUS count persisted. New
+result labels for presence, scoped absence, scan failure, poor coverage,
+STOP and suppression have synthetic coverage but were not visually exercised
+in this no-radio check. No phase-complete tag was created.
+
 ## SENTINEL OLED result view — 2026-12-16 (IST)
 
 The SPECTRE OLED layout now shows BLACKWALL SPECTRE, the live window/seen
