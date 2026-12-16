@@ -26,7 +26,9 @@ def run(args):
         raise RuntimeError("Evidence output must be inside this project's ignored .cache/verification directory")
     output.mkdir(parents=True, exist_ok=False)
     started_utc = datetime.now(timezone.utc).isoformat()
-    started = time.monotonic()
+    # On the D:-local Windows Python, monotonic() uses a 15.625 ms tick while
+    # perf_counter() uses QueryPerformanceCounter. Keep host timestamps honest.
+    started = time.perf_counter()
     events = []
     pending = bytearray()
     phase = "ready"
@@ -46,10 +48,10 @@ def run(args):
             port.rts = True
             time.sleep(0.1)
             port.rts = False
-            deadline = time.monotonic() + 12
-            while time.monotonic() < deadline:
+            deadline = time.perf_counter() + 12
+            while time.perf_counter() < deadline:
                 chunk = port.read(min(max(port.in_waiting, 1), 4096))
-                now = time.monotonic()
+                now = time.perf_counter()
                 if chunk:
                     raw.write(chunk)
                     raw.flush()
@@ -127,7 +129,7 @@ def run(args):
                         if event["text"] == "[CORE] READY"), None)
     summary = {"started_utc": started_utc, "port": args.port, "baud": 115200,
                "phase": phase, "error": error, "port_closed": not port.is_open,
-               "host_elapsed_s": round(time.monotonic() - started, 3),
+               "host_elapsed_s": round(time.perf_counter() - started, 3),
                "stop_sent_at_host_s": stop_sent_at_host_s,
                "events_expected": events_expected, "events_seen": events_seen,
                "line_count": len(events),

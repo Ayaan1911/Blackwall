@@ -110,7 +110,7 @@ class CaptureTests(unittest.TestCase):
             identity = SimpleNamespace(device="COM9", vid=0x10C4, pid=0xEA60)
             with patch("serial.Serial", return_value=fake), \
                     patch("serial.tools.list_ports.comports", return_value=[identity]), \
-                    patch("serial_capture.time.monotonic", side_effect=lambda: clock.now), \
+                    patch("serial_capture.time.perf_counter", side_effect=lambda: clock.now), \
                     contextlib.redirect_stdout(io.StringIO()):
                 result = capture(args)
             summary = json.loads((destination / "summary.json").read_text())

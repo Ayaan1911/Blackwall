@@ -1,5 +1,48 @@
 # Verification status
 
+## Offline serial startup investigation — 2026-12-16 (IST)
+
+No board, radio, upload or long serial retest was run. An offline analyzer
+compared private `serial.raw` bytes with every newline-terminated decoded
+`serial.jsonl` record in the latest alert capture and earlier affected and
+clean captures. The files agree exactly, in order, including damaged records;
+no host line duplication or silent filtering was demonstrated. A synthetic
+chunk-splitting test also confirmed that the SPECTRE reader writes delivered
+bytes before decoding and retains invalid UTF-8 in the raw file.
+
+The latest alert capture has 2,407 complete raw lines and 25,069 raw bytes.
+Before READY, 2,390 lines include 2,370 with decoding damage; after READY,
+all 17 lines are free of decoding damage. Its most frequent eight-byte raw
+line occurs 1,185 times, and 22,543 bytes precede the first `rst:` line.
+The first reset marker was recorded at host +0.188 s and READY at +0.922 s.
+Two earlier affected captures each repeat a fragment that matches the
+**trailing bytes** of the preceding capture: 1,004 repeats of a 24-byte
+fragment in the SENTINEL phone-off capture and 958 repeats of a 23-byte
+fragment in the clean 600-second retest startup. These fragments are present
+in the raw bytes, not introduced by JSONL parsing. Clean comparison captures
+have roughly 18–19 pre-READY lines. The original failed 600-second capture's
+ten damaged **post-READY** records remain a separate unresolved observation;
+the subsequent 600-second retest had zero post-READY damage.
+
+Host times mark serial read completion, not byte arrival. The installed
+Windows Python reports `monotonic()` on a 15.625 ms tick and `perf_counter()`
+on a 0.0001 ms resolution clock. Consequently many prior lines share one
+host timestamp, and old timing does not establish an exact device byte rate.
+Both capture helpers now use `perf_counter()` for future host timing; this
+does not alter raw bytes or explain the repetitions. PySerial's local Windows
+implementation purges RX/TX when opening, and the helpers pulse RTS to reset
+before reading. The bursts appear before the new reset banner, so queued or
+replayed serial-path data is plausible, but their origin cannot be assigned
+to the ESP32, bridge, Windows driver, USB link or reset transition from these
+captures alone. An explicit post-reset buffer purge would discard startup
+evidence and was not added.
+
+Verification: 11 synthetic host tests in `tests` passed, including three new
+forensic tests and one new SPECTRE chunk-reader test; 12 serial-capture host
+tests passed. The offline analyzer matched the latest and two earlier
+affected raw/JSONL pairs. No physical diagnostic is currently necessary to
+preserve or classify the evidence. Startup integrity remains unresolved.
+
 ## Scoped SENTINEL alert and NEXUS follower board check — 2026-12-16 (IST)
 
 The owner confirmed USB plus the verified OLED wiring, with servo, buzzer and

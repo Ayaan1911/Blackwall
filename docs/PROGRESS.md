@@ -11,7 +11,17 @@ Evidence source: [STATUS](STATUS.md). This concise file is for resuming work wit
 | SPECTRE | Scoped scans, OLED, STOP and phone hotspot on/off/on hardware tested | Hotspot present 3/3, then not seen 3/3, then new-BSSID reappearance 3/3; no missing-device event. Router channel-change gate pending. |
 | SENTINEL / NEXUS | First alert label and live NEXUS follower board-tested | One older stored phone identity was not seen in 3/3 adequate windows: `known_ap_not_seen`, zero errors, 2/4 serial and redacted NEXUS events; OLED scan summary matched. Repeated-alert suppression remains synthetic only because the phone BSSID changed. Pre-READY damage persists. |
 | PHANTOM / TRACE / WATCHTOWER / CHAOS / GHOST / AEGIS | Planned | No implementation yet |
-| Local Git | `82849ac` was the starting checkpoint | Completed evidence preserved; private captures ignored |
+| Local Git | `7e9a61e` was the starting checkpoint | Completed evidence preserved; private captures ignored |
+
+Offline startup investigation: the latest private raw capture has 2,370
+damaged pre-READY lines and zero damaged post-READY lines. Raw bytes and
+decoded JSONL match line for line; two earlier repeated bursts match the
+preceding capture's trailing fragment. The source of those bytes remains
+unknown. A Windows host-clock defect was demonstrated and corrected in both
+capture helpers: future host read timestamps use `perf_counter()` instead of
+15.625 ms `monotonic()` ticks. The fix does not change raw capture or claim
+startup repair. Eleven `tests` host tests and 12 serial-capture tests passed;
+see the latest STATUS entry. No board action is needed for this checkpoint.
 
 The handoff calls the product BLACKWALL OS, but the project name remains BLACKWALL. Earlier Phase 0/1 smoke work is preserved as verified groundwork; the revised roadmap calls the next engineering increment CORE stabilization, followed by SPECTRE. Do not erase or relabel the past bench results.
 

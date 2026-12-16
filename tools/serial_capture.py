@@ -96,7 +96,9 @@ def capture(args):
     started_utc = datetime.now(timezone.utc).isoformat()
     script_sha256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
     events, ready_at, error = [], None, None
-    started = time.monotonic()
+    # Windows Python's monotonic() may tick only every 15.625 ms. This clock
+    # gives finer host delivery timestamps without changing captured bytes.
+    started = time.perf_counter()
     port = serial.Serial(port=None, baudrate=115200, timeout=0.2, write_timeout=1)
     port.dtr = False
     port.rts = False
@@ -115,10 +117,10 @@ def capture(args):
             pending = bytearray()
             deadline = started + 60
             next_progress = started + 30
-            while time.monotonic() < deadline:
-                port.timeout = min(0.2, max(0.001, deadline - time.monotonic()))
+            while time.perf_counter() < deadline:
+                port.timeout = min(0.2, max(0.001, deadline - time.perf_counter()))
                 chunk = port.read(min(max(port.in_waiting, 1), 4096))
-                now = time.monotonic()
+                now = time.perf_counter()
                 if chunk:
                     raw.write(chunk)
                     raw.flush()
@@ -152,7 +154,7 @@ def capture(args):
     except (Exception, KeyboardInterrupt) as exc:
         error = f"{type(exc).__name__}: {exc}"
     finally:
-        ended_at = time.monotonic() - started
+        ended_at = time.perf_counter() - started
         port.close()
     summary = analyze(events, ready_at, ended_at, args.seconds)
     summary.update(started_utc=started_utc, port=args.port, baud=115200,
