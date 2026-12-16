@@ -9,9 +9,9 @@ Evidence source: [STATUS](STATUS.md). This concise file is for resuming work wit
 | OLED I2C and display | Hardware tested for this module | 0x3c ACK; owner saw readable updating text; missing display did not stop serial |
 | OLED exact controller/resolution/manufacturer rating | Unknown | Compatible 3.3 V bench trial does not identify part |
 | SPECTRE | Scoped scans, OLED, STOP and phone hotspot on/off/on hardware tested | Hotspot present 3/3, then not seen 3/3, then new-BSSID reappearance 3/3; no missing-device event. Router channel-change gate pending. |
-| SENTINEL / NEXUS | NVS save/reboot/restore board-tested; NEXUS live file follower host-tested | Five-minute alert cooldown remains synthetic/compiled only. Seven NEXUS host tests cover complete-snapshot updates, malformed/partial input, file reset, bounds, redaction and route auth. Operator must start a separate private `--events` capture; no live board test. |
+| SENTINEL / NEXUS | First alert label and live NEXUS follower board-tested | One older stored phone identity was not seen in 3/3 adequate windows: `known_ap_not_seen`, zero errors, 2/4 serial and redacted NEXUS events; OLED scan summary matched. Repeated-alert suppression remains synthetic only because the phone BSSID changed. Pre-READY damage persists. |
 | PHANTOM / TRACE / WATCHTOWER / CHAOS / GHOST / AEGIS | Planned | No implementation yet |
-| Local Git | `f5102f3` was the starting checkpoint | Completed evidence preserved; private captures ignored |
+| Local Git | `82849ac` was the starting checkpoint | Completed evidence preserved; private captures ignored |
 
 The handoff calls the product BLACKWALL OS, but the project name remains BLACKWALL. Earlier Phase 0/1 smoke work is preserved as verified groundwork; the revised roadmap calls the next engineering increment CORE stabilization, followed by SPECTRE. Do not erase or relabel the past bench results.
 
@@ -40,7 +40,14 @@ explanation. Cooldown resets on reboot; the NVS record stays at version 1.
 NEXUS `--follow` now refreshes the local timeline from complete `EVENTS`
 snapshots in an ignored capture file; partial or damaged input leaves the last
 valid view intact. It never owns the serial port. A separate operator-run
-`spectre_session.py --events` capture supplies the data. This path is host-tested
-only; see [NEXUS](NEXUS.md) for the operator workflow.
+`spectre_session.py --events` capture supplies the data. It is now host-tested
+and has one bounded board capture; see [NEXUS](NEXUS.md) for the operator workflow.
+
+One bounded owned-phone board capture has now verified the first
+`known_ap_not_seen` alert label and a complete, redacted NEXUS follower update.
+The OLED matched windows, seen count, coverage, errors and channel but does not
+display the alert reason or event count. The phone rotated BSSID, so the stored
+baseline was retained and cooldown suppression was not board-tested. The raw
+capture remains ignored; see STATUS for pre-READY damage and exact metrics.
 
 For efficient VS Code work: read this file, relevant source and only the referenced sections of ROADMAP/STATUS. Reuse the existing D: toolchain and tests. Avoid replaying completed checks or copying large logs into chat.

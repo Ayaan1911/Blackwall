@@ -53,8 +53,11 @@ binds only `127.0.0.1` and has no write or radio controls.
 Firmware persists the ring and baseline in validated NVS. SENTINEL also has a
 five-minute alert cooldown; normal `known_ap_seen` observations remain evidence
 and do not become alerts. NEXUS shows completed event snapshots, but does not
-yet display the volatile suppression count or prove OLED/dashboard agreement.
-The new follower has only synthetic host verification; no live board capture or
-reboot recovery was tested in this checkpoint. A not-seen event describes
+yet display the volatile suppression count. One OLED scan summary matched
+NEXUS-compatible window, seen, coverage and error values; alert reason and
+ring count are not shown on the OLED.
+The follower has synthetic host tests and one bounded live board capture that
+verified a complete redacted timeline update. Reboot recovery of the viewer
+has not been tested. A not-seen event describes
 sampled coverage and does not prove an attack or continuous absence. Keep the
 raw capture directory private.

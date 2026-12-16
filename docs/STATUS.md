@@ -1,5 +1,53 @@
 # Verification status
 
+## Scoped SENTINEL alert and NEXUS follower board check — 2026-12-16 (IST)
+
+The owner confirmed USB plus the verified OLED wiring, with servo, buzzer and
+RFID disconnected. One CP210x device was detected on COM9. An initial build
+check failed before compilation because PlatformIO's ignored
+`spectre_smoke/.sconsign311.dblite` directory was absent; a fresh build of
+`spectre_smoke` alone passed with `TEMP` and `TMP` under ignored `.cache/tmp`.
+The resulting alert-policy firmware uploaded once with verified flash hashes.
+
+The owner enabled their 2.4 GHz phone hotspot and briefly connected the laptop
+to confirm its current identity and channel. The BSSID had changed from the
+valid NVS baseline; the channel still matched. No baseline or history was
+cleared. NEXUS was started on localhost before one new ignored capture. That
+capture scoped only the phone's **stored older identity** on the confirmed
+channel. Three passive windows produced zero exact-target observations, zero
+scan errors, 360 ms coverage proxy, 4,128 ms session elapsed and `radio_off=1`.
+End free heap was 288,072 bytes; minimum heap was 253,004 bytes. Serial reported
+`alert=raised reason=known_ap_not_seen`, then a complete `EVENTS` snapshot of
+2/4 records. This is an adequate sampled absence of the older identity, not
+proof of an attack or absence of the phone's new identity.
+
+NEXUS changed from `waiting_for_capture`, generation 0 and zero events to
+`complete`, generation 1 and two redacted timeline events. The older
+`known_ap_seen` history record and new `known_ap_not_seen` record matched the
+serial snapshot in order. Authenticated HTML, JSON and CSV each showed two
+events without raw AP identifiers; an unauthenticated JSON request returned
+401. The owner saw a readable OLED SPECTRE summary: IDLE, 3/3, seen 0, about
+360 ms coverage, Err 0 and channel 6, without clipping. The OLED does not show
+the SENTINEL reason or ring count, so those visual checks remain unverified.
+
+The private capture is under `.cache/verification/live-alert-20261216-a/`;
+its `serial.raw` SHA-256 is
+`bf7ee140d8ae9355841897d04fef290f3c2886f1bba03d644ae9bfeac2ed71ed`.
+Before READY, 2,390 lines included 2,370 with decoding damage; the most
+repeated eight-character fragment occurred 1,185 times within a 0.75 s host
+interval. This again suggests buffering or duplication in the serial path,
+but its cause is unresolved. From READY onward, all 17 lines decoded cleanly:
+three window records, one complete end record, no observed runtime reboot.
+The capture closed before the deferred NVS save message, so this session does
+not verify that new event's persistence. Earlier persistence evidence remains.
+
+The phone hotspot BSSID change prevented a current-identity presence control
+with the existing baseline. The capture helper resets the board on open, so a
+second capture would not preserve the first alert's volatile cooldown state.
+No `CLEAR STORED` was sent, no suppression or expiry was hardware-tested, and
+the phone hotspot was turned off afterward. The physical router channel-change
+gate remains pending. No phase-complete tag was created.
+
 ## NEXUS live capture follower — 2026-12-16 (IST)
 
 The localhost, authenticated, read-only NEXUS server can follow a private
